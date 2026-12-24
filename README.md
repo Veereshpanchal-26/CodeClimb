@@ -1,10 +1,38 @@
 # CodeClimb
 
-CodeClimb is a full-stack coding practice platform built with **Spring Boot**, **React**, and **MySQL**. It allows students to register and sign in, browse algorithmic coding problems, write and execute code in a browser-based Monaco editor against a hosted Judge0-compatible sandbox, submit solutions for automated test-case evaluation, and track their progress on a personalized dashboard and profile page. Administrators can manage problems and test cases through a role-protected management interface.
+![Java 21](https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot 4.1.2](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![React 19.3](https://img.shields.io/badge/React-19.3-61DAFB?style=flat-square&logo=react&logoColor=111318)
+![Vite 8.3](https://img.shields.io/badge/Vite-8.3-646CFF?style=flat-square&logo=vite&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?style=flat-square&logo=mysql&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-Wrapper-C71A36?style=flat-square&logo=apachemaven&logoColor=white)
+![JWT](https://img.shields.io/badge/Auth-JWT%20%28JJWT%200.12.6%29-000000?style=flat-square&logo=jsonwebtokens&logoColor=white)
+
+CodeClimb is a full-stack coding practice platform built with **Java 21**, **Spring Boot**, **React**, **Vite**, and **MySQL**. Students can register and sign in, browse algorithmic problems, write and execute code in a browser-based Monaco editor against a hosted Judge0-compatible sandbox, submit solutions for automated test-case evaluation, and track their progress on a real-time analytics dashboard and profile page. Administrators can manage problems and visible/hidden test cases through a role-protected management interface.
 
 ---
 
-## 1. Problem It Solves
+## Table of Contents
+
+- [Problem It Solves](#problem-it-solves)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Technology Stack](#technology-stack)
+- [Architecture Overview](#architecture-overview)
+- [Project Folder Structure](#project-folder-structure)
+- [Prerequisites](#prerequisites)
+- [Database Setup](#database-setup)
+- [Backend Setup and Execution](#backend-setup-and-execution)
+- [Frontend Setup and Execution](#frontend-setup-and-execution)
+- [Environment Variables](#environment-variables)
+- [API Overview](#api-overview)
+- [Testing Instructions](#testing-instructions)
+- [Security Considerations](#security-considerations)
+- [Current Limitations & Future Improvements](#current-limitations--future-improvements)
+
+---
+
+## Problem It Solves
 
 Learners preparing for programming assessments and technical interviews often juggle separate tools for reading problem statements, writing code, testing edge cases, and tracking solved progress. CodeClimb brings those workflows together in one structured application with:
 
@@ -15,16 +43,47 @@ Learners preparing for programming assessments and technical interviews often ju
 
 ---
 
-## 2. Implemented Features
+## Screenshots
 
-### Authentication & Authorization
+All screenshots below are captured from the running local application (`1440px` desktop width). Email addresses on the Dashboard and Profile screenshots have been redacted for privacy.
+
+### Landing Page
+![CodeClimb Landing Page](docs/screenshots/01-landing-page.png)
+
+### Login Page
+![CodeClimb Login Page](docs/screenshots/02-login-page.png)
+
+### Student Dashboard
+![CodeClimb Student Dashboard](docs/screenshots/03-student-dashboard.png)
+
+### Problems Catalog
+![CodeClimb Problems Catalog](docs/screenshots/04-problems-page.png)
+
+### Coding Workspace (Monaco Editor)
+![CodeClimb Coding Workspace](docs/screenshots/05-coding-workspace.png)
+
+### Submission History
+![CodeClimb Submission History](docs/screenshots/06-submission-history.png)
+
+### Student Profile
+![CodeClimb Student Profile](docs/screenshots/07-student-profile.png)
+
+> *Note: An admin panel (`/admin`) screenshot is not currently included in `docs/screenshots/`. Admin functionality is implemented and documented under [Features](#features) and [API Overview](#api-overview).*
+
+---
+
+## Features
+
+### Implemented Features
+
+#### Authentication & Authorization
 - Student registration and login with BCrypt password hashing.
 - Stateless **JWT** authentication (`Authorization: Bearer <token>`) signed with HMAC-SHA256.
 - Role-based access control separating `STUDENT` (`/api/student/**`) and `ADMIN` (`/api/admin/**`) endpoints.
 - Optional environment-driven initial administrator provisioning (`AdminUserInitializer`).
 - Protected frontend routes (`ProtectedView` and `AdminRoute`).
 
-### Student Dashboard
+#### Student Dashboard
 - Real database-driven KPIs fetched from `GET /api/student/dashboard-stats`:
   - Total available problems and distinct solved problems.
   - Total, accepted, wrong-answer, and other error submissions (excluding `PENDING`/`RUNNING` from error counts and success-rate denominator).
@@ -33,12 +92,12 @@ Learners preparing for programming assessments and technical interviews often ju
   - Recent submission timeline.
 - Loading, error, retry, and empty states.
 
-### Problems Catalog
+#### Problems Catalog
 - Paginated problem listing with search and difficulty filtering (Easy, Medium, Hard).
 - Per-student status badges derived from submission history: **Solved**, **Attempted**, and **New**.
 - Problem details view with full description and navigation to the coding workspace.
 
-### Coding Workspace
+#### Coding Workspace
 - Embedded **Monaco Editor** supporting **Java**, **Python**, **C**, **C++**, and **JavaScript**.
 - Language-specific starter templates and **Reset Code** with confirmation.
 - Per-student, per-problem, per-language draft persistence in `localStorage` (source code only; never JWTs or passwords).
@@ -46,23 +105,34 @@ Learners preparing for programming assessments and technical interviews often ju
 - Separate **Run Code** (`POST /api/execute` with custom stdin; never recorded as a submission) and **Submit** (`POST /api/submissions` against visible and hidden test cases).
 - Peak memory (KB) tracking across executed test cases and clear handling when a problem has no configured test cases.
 
-### Submission History
+#### Submission History
 - Student-scoped submission history with problem title/ID search, verdict filter, language filter, newest/oldest sorting, and pagination.
 - Individual submission details modal with execution time, memory usage, and status details.
 
-### Student Profile
+#### Student Profile
 - Dedicated `/profile` page displaying account details, coding statistics, and registration date.
 - Editable `fullName` and `email` (`PUT /api/student/me`) with duplicate-email validation; `username` and `role` remain read-only.
 - Secure password change (`PUT /api/student/me/password`) verified with BCrypt.
 - Profile photo upload, preview, save, cancel, and removal (JPEG/PNG/WEBP, 5 MB limit) with authenticated fetching and safe missing-file/oversized-upload error handling.
 
-### Admin Management
+#### Admin Management
 - Role-restricted `/admin` interface for creating, updating, and deleting problems (`AdminProblemController`).
 - Full test-case CRUD per problem (`AdminTestCaseController`), including visible and hidden test cases.
 
+### Planned / Not Yet Implemented
+
+The following concepts appear as illustrative preview items on the landing page or roadmap and are **not** currently implemented:
+- AI coding assistance
+- Competitive 1v1 coding battles
+- Global leaderboards
+- Personalized learning tracks
+- Server-side pagination and filtering for problems and submission history
+- Refresh-token / persistent session support across browser reloads
+- Environment-variable-driven CORS origin configuration
+
 ---
 
-## 3. Technology Stack
+## Technology Stack
 
 | Layer | Technologies |
 |---|---|
@@ -75,34 +145,22 @@ Learners preparing for programming assessments and technical interviews often ju
 
 ---
 
-## 4. Architecture Overview
+## Architecture Overview
 
-```text
-+-----------------------------------+
-|      React + Vite Frontend        |
-|      (http://localhost:5173)      |
-|  - In-memory JWT (AuthContext)    |
-|  - Monaco Editor + Draft Storage  |
-|  - Midnight Graphite UI           |
-+-----------------+-----------------+
-                  | HTTP / JSON
-                  | Authorization: Bearer <JWT>
-                  v
-+-----------------------------------+       HTTPS (API Key)
-|   Spring Boot 4.1.2 REST API      |-----------------------------> +------------------------------+
-|     (http://localhost:8080)       |                               | Hosted Judge0-Compatible API |
-|  - Spring Security + JWT Filter   | <-----------------------------|   (OnlineCompiler.io)        |
-|  - Controllers / Services / DTOs  |     stdout/stderr/time/mem    +------------------------------+
-|  - Spring Data JPA + Validation   |
-+-----------------+-----------------+
-                  | JDBC (Flyway V1-V5)
-                  v
-+-----------------------------------+       Local Disk
-|           MySQL Database          |       +----------------------+
-|      (localhost:3360/codearena)   |       | Profile Photo Store  |
-|  users, problems, test_cases,     |       | (uploads/profile-    |
-|  submissions                      |       |  photos, gitignored) |
-+-----------------------------------+       +----------------------+
+```mermaid
+flowchart LR
+    Frontend["React + Vite Frontend<br/>(localhost:5173)<br/>In-Memory JWT · Monaco Editor"]
+    API["REST API<br/>(JSON · Bearer JWT)"]
+    Backend["Spring Boot 4.1.2 Backend<br/>(localhost:8080)<br/>Spring Security · JWT Filter · Services"]
+    DB[("MySQL Database<br/>(localhost:3360/codearena)<br/>Flyway V1–V5")]
+    Sandbox["Hosted Judge0-Compatible API<br/>(OnlineCompiler.io)<br/>Sandboxed Execution"]
+    Storage[("Local Disk Storage<br/>Profile Photos<br/>(gitignored)")]
+
+    Frontend --> API
+    API --> Backend
+    Backend -->|JDBC / JPA| DB
+    Backend -->|HTTPS + API Key| Sandbox
+    Backend -->|Validated Upload/Read| Storage
 ```
 
 - **Authentication flow:** Login returns a signed JWT which the React app stores strictly in memory inside `AuthContext`. Every protected API request attaches `Authorization: Bearer <token>` via `frontend/src/services/api.js`.
@@ -111,13 +169,17 @@ Learners preparing for programming assessments and technical interviews often ju
 
 ---
 
-## 5. Project Folder Structure
+## Project Folder Structure
+
+*(Local workspace root folder is `CodeArena/`; the GitHub repository and application name is **CodeClimb**.)*
 
 ```text
 CodeArena/
 ├── .env.example                    # Placeholder reference for environment variables
 ├── .gitignore                      # Root exclusions (secrets, uploads, IDE, unrelated folders)
 ├── README.md                       # Project documentation
+├── docs/
+│   └── screenshots/                # Verified UI screenshots (01–07) used in this README
 ├── backend/
 │   ├── mvnw / mvnw.cmd             # Maven wrapper scripts
 │   ├── pom.xml                     # Spring Boot 4.1.2 / Java 21 dependencies
@@ -137,8 +199,8 @@ CodeArena/
 │       │   └── resources/
 │       │       ├── application.properties
 │       │       └── db/
-│       │           ├── migration/  # Active Flyway migrations (V1-V5)
-│       │           └── manual/     # Historical manual SQL copies matching V2-V5
+│       │           ├── migration/  # Active Flyway migrations (V1–V5)
+│       │           └── manual/     # Historical manual SQL copies matching V2–V5
 │       └── test/
 │           └── java/com/codearena/ # Unit, controller, and security tests
 └── frontend/
@@ -157,7 +219,7 @@ CodeArena/
 
 ---
 
-## 6. Prerequisites
+## Prerequisites
 
 - **Java Development Kit (JDK):** Java 21
 - **Node.js & npm:** Node.js version compatible with Vite 8 and `node --test` (Node 20+ recommended)
@@ -166,7 +228,7 @@ CodeArena/
 
 ---
 
-## 7. Database Setup
+## Database Setup
 
 CodeClimb uses **Flyway** (`spring.jpa.hibernate.ddl-auto=none`) to manage its MySQL schema automatically on backend startup.
 
@@ -176,12 +238,12 @@ CodeClimb uses **Flyway** (`spring.jpa.hibernate.ddl-auto=none`) to manage its M
    - `V1__create_users_table.sql` — `users` table
    - `V2__add_profile_photo_path.sql` — adds `profile_photo_path` column to `users`
    - `V3__create_problems_table.sql` — `problems` table
-   - `V4__seed_initial_problems.sql` — initial seed problems
+   - `V4__seed_initial_problems.sql` — initial seed problems (5 problems)
    - `V5__create_test_cases_and_submissions.sql` — `test_cases` and `submissions` tables
 
 ---
 
-## 8. Backend Setup and Execution
+## Backend Setup and Execution
 
 Spring Boot requires `DB_PASSWORD` and `JWT_SECRET` to be provided as OS/process environment variables (it does **not** automatically load a root `.env` file).
 
@@ -204,15 +266,28 @@ cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
+**macOS / Linux (bash):**
+
+```bash
+export DB_PASSWORD="<your-local-mysql-password>"
+export JWT_SECRET="<your-strong-random-jwt-secret>"
+
+# Optional — required only for live code execution
+# export CODE_EXECUTION_API_KEY="<your-hosted-execution-api-key>"
+
+cd backend
+./mvnw spring-boot:run
+```
+
 The backend listens on `http://localhost:8080` by default (configurable via `PORT`).
 
 ---
 
-## 9. Frontend Setup and Execution
+## Frontend Setup and Execution
 
 Open a separate terminal:
 
-```powershell
+```bash
 cd frontend
 npm install
 npm run dev
@@ -224,7 +299,7 @@ To point the frontend at a different backend URL, set `VITE_API_BASE_URL` in `fr
 
 ---
 
-## 10. Environment Variables
+## Environment Variables
 
 See [.env.example](.env.example) for the complete placeholder reference. Spring Boot does **not** load a root `.env` file automatically; export backend variables in your shell or OS environment. Vite reads `.env` files located inside `frontend/` (exposing only `VITE_*` variables).
 
@@ -248,9 +323,9 @@ See [.env.example](.env.example) for the complete placeholder reference. Spring 
 | `CODE_EXECUTION_API_KEY` | *(empty)* | API key required for live hosted code execution |
 | `CODE_EXECUTION_CONNECT_TIMEOUT_SECONDS` | `5` | Execution HTTP connect timeout |
 | `CODE_EXECUTION_READ_TIMEOUT_SECONDS` | `15` | Execution HTTP read timeout |
-| `ADMIN_INITIAL_USERNAME` | *(empty)* | Initial admin username (provisioning skipped when blank) |
+| `ADMIN_INITIAL_USERNAME` | *(empty)* | Initial admin username (provisioning skipped when blank or an admin already exists) |
 | `ADMIN_INITIAL_EMAIL` | *(empty)* | Initial admin email |
-| `ADMIN_INITIAL_PASSWORD` | *(empty)* | Initial admin password |
+| `ADMIN_INITIAL_PASSWORD` | *(empty)* | Initial admin password (min 8 characters) |
 | `ADMIN_INITIAL_FULL_NAME` | `CodeClimb Administrator` | Initial admin display name |
 
 ### Optional (Frontend)
@@ -260,7 +335,7 @@ See [.env.example](.env.example) for the complete placeholder reference. Spring 
 
 ---
 
-## 11. API Overview
+## API Overview
 
 All protected endpoints require `Authorization: Bearer <token>`.
 
@@ -316,14 +391,19 @@ All protected endpoints require `Authorization: Bearer <token>`.
 
 ---
 
-## 12. Testing Instructions
+## Testing Instructions
 
 ### Backend
 From `backend/`:
 
 ```powershell
-# Run the full unit, controller, and security test suite
+# Windows PowerShell — run unit, controller, and security tests
 .\mvnw.cmd test '-Dtest=!CodearenaBackendApplicationTests'
+```
+
+```bash
+# macOS / Linux
+./mvnw test '-Dtest=!CodearenaBackendApplicationTests'
 ```
 
 *(Note: `CodearenaBackendApplicationTests` is excluded in offline/unit runs because it boots the full Spring context against a live MySQL instance and requires `DB_PASSWORD` and `JWT_SECRET`.)*
@@ -331,7 +411,7 @@ From `backend/`:
 ### Frontend
 From `frontend/`:
 
-```powershell
+```bash
 npm run lint    # Run Oxlint
 npm test      # Run Node unit tests
 npm run build   # Production Vite build
@@ -339,7 +419,7 @@ npm run build   # Production Vite build
 
 ---
 
-## 13. Security Considerations
+## Security Considerations
 
 - **In-memory JWT storage:** JWTs are held exclusively in React state (`AuthContext`) and are never persisted to `localStorage` or `sessionStorage`. Refreshing the browser clears the session and requires signing in again.
 - **No hardcoded secrets:** `DB_PASSWORD` and `JWT_SECRET` have no default fallbacks in `application.properties` or `JwtService`. A null or blank `JWT_SECRET` is rejected during service construction.
@@ -351,12 +431,12 @@ npm run build   # Production Vite build
 
 ---
 
-## 14. Current Limitations & Future Improvements
+## Current Limitations & Future Improvements
 
 - **Session persistence on refresh:** Because JWTs are stored strictly in memory, reloading the page signs the user out. A future enhancement could evaluate `HttpOnly` refresh cookies.
 - **Hosted execution dependency:** Live `Run Code` and `Submit` evaluation require a valid `CODE_EXECUTION_API_KEY`; without it, execution calls cannot complete.
 - **CORS configuration:** Allowed origin (`http://localhost:5173`) is currently hardcoded in `SecurityConfig.java` and `WebConfig.java` rather than driven by an environment variable.
-- **Placeholder landing-page concepts:** While mentioned on the home page overview, **AI assistance**, **competitive coding battles**, **leaderboards**, and **personalized learning tracks** are **not** currently implemented and remain future work.
+- **Unimplemented preview features:** AI assistance, competitive coding battles, global leaderboards, and personalized learning tracks are not yet implemented and remain future work.
 - **Server-side pagination & filtering:** Problem catalog and submission history filtering, sorting, and pagination are currently handled on the client from fetched lists.
 - **Manual SQL directory:** `backend/src/main/resources/db/manual/` contains historical SQL copies matching Flyway migrations `V2`–`V5`; Flyway reads only from `db/migration/`.
 - **Production deployment:** This repository is configured for local development. Deploying publicly requires environment-managed secrets, HTTPS, configurable CORS origins, persistent photo storage (or object storage), and production logging/monitoring settings.
