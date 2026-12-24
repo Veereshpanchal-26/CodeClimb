@@ -1,0 +1,281 @@
+import { useState, useCallback, useEffect } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { isAdminRole } from './utils/auth';
+import Navbar from './components/Navbar';
+import Hero from './components/Hero';
+import StatsBar from './components/StatsBar';
+import Features from './components/Features';
+import CtaSection from './components/CtaSection';
+import Footer from './components/Footer';
+import Login from './components/Login';
+import Register from './components/Register';
+import Dashboard from './components/Dashboard';
+import Problems from './components/Problems';
+import AdminProblems from './pages/AdminProblems';
+import Profile from './pages/Profile';
+import './App.css';
+
+/**
+ * Protected View Guard
+ * 
+ * Guards private views (like Student Dashboard) from unauthenticated access.
+ * If authentication is missing or the token is cleared, redirects to Login.
+ * Home, Login, and Register are public views.
+ */
+function ProtectedView({ children, onRedirectLogin }) {
+  const { isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    if (!isAuthenticated) onRedirectLogin();
+  }, [isAuthenticated, onRedirectLogin]);
+
+  if (!isAuthenticated) return null;
+
+  return children;
+}
+
+/**
+ * Admin Route Guard
+ * 
+ * Guards administrative views from unauthenticated and unauthorized access.
+ * - If not authenticated: redirects to Login.
+ * - If authenticated but role is NOT ADMIN: redirects away to Student Dashboard.
+ * - Only authenticated users with ADMIN role can view children.
+ */
+function AdminRoute({ children, onRedirectLogin, onRedirectUnauthorized }) {
+  const { isAuthenticated, isAdmin } = useAuth();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      onRedirectLogin();
+    } else if (!isAdmin) {
+      onRedirectUnauthorized();
+    }
+  }, [isAuthenticated, isAdmin, onRedirectLogin, onRedirectUnauthorized]);
+
+  if (!isAuthenticated || !isAdmin) return null;
+
+  return children;
+}
+
+function getRouteFromPath() {
+  const path = window.location.pathname;
+  const solveMatch = path.match(/^\/problems\/([^/]+)\/solve\/?$/);
+  if (solveMatch) {
+    let problemId = solveMatch[1];
+    try {
+      problemId = decodeURIComponent(problemId);
+    } catch {
+      // Keep malformed path segments intact so the API can return a validation error.
+    }
+    return { view: 'problems', problemId, workspace: true };
+  }
+
+  const problemMatch = path.match(/^\/problems\/([^/]+)\/?$/);
+  if (problemMatch) {
+    let problemId = problemMatch[1];
+    try {
+      problemId = decodeURIComponent(problemId);
+    } catch {
+      // Keep malformed path segments intact so the API can return a validation error.
+    }
+    return { view: 'problems', problemId, workspace: false };
+  }
+  if (path === '/problems' || path === '/problems/') return { view: 'problems', problemId: null, workspace: false };
+  if (path === '/admin' || path === '/admin/') return { view: 'admin', problemId: null, workspace: false };
+  if (path === '/profile' || path === '/profile/') return { view: 'profile', problemId: null, workspace: false };
+  if (path === '/login') return { view: 'login', problemId: null, workspace: false };
+  if (path === '/register') return { view: 'register', problemId: null, workspace: false };
+  if (path === '/dashboard') return { view: 'dashboard', problemId: null, workspace: false };
+  return { view: 'home', problemId: null, workspace: false };
+}
+
+function getPathForView(view, anchor = null) {
+  const basePath = {
+    home: '/',
+    login: '/login',
+    register: '/register',
+    dashboard: '/dashboard',
+    profile: '/profile',
+    problems: '/problems',
+    admin: '/admin'
+  }[view] || '/';
+  return view === 'home' && anchor ? `${basePath}#${encodeURIComponent(anchor)}` : basePath;
+}
+
+/**
+ * App Content Component
+ * 
+ * Houses the application shell and view router within the AuthProvider.
+ */
+function AppContent() {
+  const [initialRoute] = useState(getRouteFromPath);
+  const [currentView, setCurrentView] = useState(initialRoute.view);
+  const [problemId, setProblemId] = useState(initialRoute.problemId);
+  const [isWorkspace, setIsWorkspace] = useState(initialRoute.workspace);
+
+  const navigateTo = useCallback((view, anchor = null, replace = false) => {
+    setCurrentView(view);
+    setProblemId(null);
+    setIsWorkspace(false);
+    const path = getPathForView(view, anchor);
+    window.history[replace ? 'replaceState' : 'pushState']({ view }, '', path);
+
+    if (anchor && view === 'home') {
+      setTimeout(() => {
+        const el = document.getElementById(anchor);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 50);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  const navigateToProblem = useCallback((id) => {
+    setCurrentView('problems');
+    setProblemId(String(id));
+    setIsWorkspace(false);
+    window.history.pushState({ view: 'problems', problemId: String(id) }, '', `/problems/${encodeURIComponent(id)}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const navigateToWorkspace = useCallback((id) => {
+    setCurrentView('problems');
+    setProblemId(String(id));
+    setIsWorkspace(true);
+    window.history.pushState(
+      { view: 'problems', problemId: String(id), workspace: true },
+      '',
+      `/problems/${encodeURIComponent(id)}/solve`
+    );
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = getRouteFromPath();
+      setCurrentView(route.view);
+      setProblemId(route.problemId);
+      setIsWorkspace(route.workspace);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  return (
+    <div className="app-layout">
+      {/* Navigation Bar - Stays persistent across all views */}
+      <Navbar
+        onAuthClick={navigateTo}
+        onNavigateHome={(anchor) => navigateTo('home', typeof anchor === 'string' ? anchor : null)}
+        currentView={currentView}
+      />
+
+      {/* Dynamic Main Content Based on Current View */}
+      <main>
+        {currentView === 'home' && (
+          <>
+            <Hero 
+              onGetStarted={navigateTo} 
+              onBrowseProblems={() => navigateTo('problems')}
+            />
+            <StatsBar />
+            <Features />
+            <CtaSection onRegister={navigateTo} />
+          </>
+        )}
+
+        {currentView === 'login' && (
+          <Login
+            onNavigateHome={() => navigateTo('home')}
+            onNavigateRegister={() => navigateTo('register')}
+            onLoginSuccess={(loggedInUser) => {
+              if (isAdminRole(loggedInUser?.role)) {
+                navigateTo('admin');
+              } else {
+                navigateTo('dashboard');
+              }
+            }}
+          />
+        )}
+
+        {currentView === 'register' && (
+          <Register
+            onNavigateHome={() => navigateTo('home')}
+            onNavigateLogin={() => navigateTo('login')}
+          />
+        )}
+
+        {currentView === 'admin' && (
+          <AdminRoute
+            onRedirectLogin={() => navigateTo('login', null, true)}
+            onRedirectUnauthorized={() => navigateTo('dashboard', null, true)}
+          >
+            <AdminProblems
+              onNavigateDashboard={() => navigateTo('dashboard')}
+              onNavigateProblem={navigateToProblem}
+            />
+          </AdminRoute>
+        )}
+
+        {currentView === 'dashboard' && (
+          <ProtectedView onRedirectLogin={() => navigateTo('login', null, true)}>
+            <Dashboard
+              onNavigateHome={(anchor) => navigateTo('home', typeof anchor === 'string' ? anchor : null)}
+              onNavigateLogin={() => navigateTo('login')}
+              onNavigateProblems={() => navigateTo('problems')}
+              onNavigateProfile={() => navigateTo('profile')}
+            />
+          </ProtectedView>
+        )}
+
+        {currentView === 'profile' && (
+          <ProtectedView onRedirectLogin={() => navigateTo('login', null, true)}>
+            <Profile
+              onNavigateDashboard={() => navigateTo('dashboard')}
+              onNavigateProblems={() => navigateTo('problems')}
+              onNavigateLogin={() => navigateTo('login')}
+            />
+          </ProtectedView>
+        )}
+
+        {currentView === 'problems' && (
+          <ProtectedView onRedirectLogin={() => navigateTo('login', null, true)}>
+            <Problems
+              problemId={problemId}
+              isWorkspace={isWorkspace}
+              onNavigateProblem={navigateToProblem}
+              onNavigateWorkspace={navigateToWorkspace}
+              onNavigateProblems={() => navigateTo('problems', null, true)}
+              onNavigateDetails={() => {
+                if (problemId) navigateToProblem(problemId);
+              }}
+              onNavigateDashboard={() => navigateTo('dashboard')}
+            />
+          </ProtectedView>
+        )}
+      </main>
+
+      {/* Site Footer - Stays persistent across all views */}
+      <Footer onNavigateProblems={() => navigateTo('problems')} />
+    </div>
+  );
+}
+
+/**
+ * App Root Component
+ * 
+ * Wraps the entire application with AuthProvider for in-memory session management.
+ */
+function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
+  );
+}
+
+export default App;

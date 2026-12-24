@@ -1,0 +1,110 @@
+# ==============================================================================
+# CodeClimb Root .gitignore
+# ==============================================================================
+
+# Eclipse / STS metadata and workspace files
+.metadata/
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# VS Code
+.vscode/*
+!.vscode/extensions.json
+
+# NetBeans / Visual Studio
+/nbproject/private/
+/nbbuild/
+/nbdist/
+/.nb-gradle/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# Build outputs and dependencies
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+node_modules/
+dist/
+dist-ssr/
+
+# Environment variables and local secret files
+.env
+.env.*
+!.env.example
+*.local
+application-local.properties
+application-secret.properties
+*.pem
+*.key
+*.jks
+*.p12
+
+# Local user uploads
+uploads/
+backend/uploads/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Temporary and backup files
+*.tmp
+*.temp
+*.swp
+*.swo
+*.sw?
+*.bak
+*~
+
+# Operating system files
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Unrelated projects
+/JDBC/
+/javaprogrm/
+
+# Java build artifacts
+**/bin/
+*.class
+
+# Database and backup files
+*.dump
+*.sql.gz
+*.sqlite
+*.db
+backups/
+
+# Certificate and private-key files
+*.pfx
+*.crt
+*.cer
+
+# Production-specific local configuration
+application-prod.properties
