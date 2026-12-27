@@ -1,5 +1,6 @@
 package com.codearena.dto;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -11,6 +12,8 @@ import java.util.List;
  * - Success rate (one-decimal precision)
  * - Current consecutive days learning streak
  * - Difficulty breakdown (easy, medium, hard)
+ * - Topic-wise breakdown across all valid problem topics
+ * - Deterministic list of weak topics requiring practice
  * - Recent submissions list (top 5)
  */
 public class StudentDashboardStatsResponse {
@@ -25,6 +28,8 @@ public class StudentDashboardStatsResponse {
     private int currentStreakDays;
     private DifficultyStatsDto difficulty;
     private List<RecentSubmissionDto> recentSubmissions;
+    private List<TopicStatsDto> topicStats = Collections.emptyList();
+    private List<String> weakTopics = Collections.emptyList();
 
     public StudentDashboardStatsResponse() {
     }
@@ -35,6 +40,19 @@ public class StudentDashboardStatsResponse {
                                          Double successRate, int currentStreakDays,
                                          DifficultyStatsDto difficulty,
                                          List<RecentSubmissionDto> recentSubmissions) {
+        this(totalProblems, distinctProblemsSolved, totalSubmissions, acceptedSubmissions,
+                wrongAnswerSubmissions, otherErrorSubmissions, successRate, currentStreakDays,
+                difficulty, recentSubmissions, Collections.emptyList(), Collections.emptyList());
+    }
+
+    public StudentDashboardStatsResponse(long totalProblems, long distinctProblemsSolved,
+                                         long totalSubmissions, long acceptedSubmissions,
+                                         long wrongAnswerSubmissions, long otherErrorSubmissions,
+                                         Double successRate, int currentStreakDays,
+                                         DifficultyStatsDto difficulty,
+                                         List<RecentSubmissionDto> recentSubmissions,
+                                         List<TopicStatsDto> topicStats,
+                                         List<String> weakTopics) {
         this.totalProblems = totalProblems;
         this.distinctProblemsSolved = distinctProblemsSolved;
         this.totalSubmissions = totalSubmissions;
@@ -45,6 +63,8 @@ public class StudentDashboardStatsResponse {
         this.currentStreakDays = currentStreakDays;
         this.difficulty = difficulty;
         this.recentSubmissions = recentSubmissions;
+        this.topicStats = topicStats != null ? topicStats : Collections.emptyList();
+        this.weakTopics = weakTopics != null ? weakTopics : Collections.emptyList();
     }
 
     public long getTotalProblems() {
@@ -125,5 +145,21 @@ public class StudentDashboardStatsResponse {
 
     public void setRecentSubmissions(List<RecentSubmissionDto> recentSubmissions) {
         this.recentSubmissions = recentSubmissions;
+    }
+
+    public List<TopicStatsDto> getTopicStats() {
+        return topicStats;
+    }
+
+    public void setTopicStats(List<TopicStatsDto> topicStats) {
+        this.topicStats = topicStats != null ? topicStats : Collections.emptyList();
+    }
+
+    public List<String> getWeakTopics() {
+        return weakTopics;
+    }
+
+    public void setWeakTopics(List<String> weakTopics) {
+        this.weakTopics = weakTopics != null ? weakTopics : Collections.emptyList();
     }
 }

@@ -4,6 +4,7 @@ import com.codearena.dto.ChangePasswordRequest;
 import com.codearena.dto.DifficultyStatsDto;
 import com.codearena.dto.RecentSubmissionDto;
 import com.codearena.dto.StudentDashboardStatsResponse;
+import com.codearena.dto.TopicStatsDto;
 import com.codearena.dto.UpdateProfileRequest;
 import com.codearena.dto.UserResponse;
 import com.codearena.entity.User;
@@ -444,7 +445,53 @@ class StudentControllerSecurityTest {
                 .andExpect(jsonPath("$.difficulty.mediumSolved").value(0))
                 .andExpect(jsonPath("$.difficulty.hardSolved").value(0))
                 .andExpect(jsonPath("$.recentSubmissions").isArray())
-                .andExpect(jsonPath("$.recentSubmissions").isEmpty());
+                .andExpect(jsonPath("$.recentSubmissions").isEmpty())
+                .andExpect(jsonPath("$.topicStats").isArray())
+                .andExpect(jsonPath("$.topicStats").isEmpty())
+                .andExpect(jsonPath("$.weakTopics").isArray())
+                .andExpect(jsonPath("$.weakTopics").isEmpty());
+
+        verify(studentService).getDashboardStatistics("alice_dev");
+    }
+
+    @Test
+    @DisplayName("GET /api/student/dashboard-stats includes topicStats and weakTopics in response")
+    void testDashboardStatsIncludesTopicStatsAndWeakTopics() throws Exception {
+        String aliceToken = jwtService.generateToken(alice);
+
+        TopicStatsDto graphs = new TopicStatsDto(
+                "Graphs", 2, 2, 0, 3, 0, 2, 1, 0.0, true, "WEAK"
+        );
+        TopicStatsDto arrays = new TopicStatsDto(
+                "Arrays", 3, 2, 2, 4, 3, 1, 0, 75.0, false, "STRONG"
+        );
+        StudentDashboardStatsResponse response = new StudentDashboardStatsResponse(
+                25L, 2L, 7L, 3L, 3L, 1L, 42.9, 2,
+                new DifficultyStatsDto(1, 10, 1, 10, 0, 5),
+                Collections.emptyList(),
+                List.of(graphs, arrays),
+                List.of("Graphs")
+        );
+        when(studentService.getDashboardStatistics("alice_dev")).thenReturn(response);
+
+        mockMvc.perform(get("/api/student/dashboard-stats")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topicStats[0].topic").value("Graphs"))
+                .andExpect(jsonPath("$.topicStats[0].totalProblems").value(2))
+                .andExpect(jsonPath("$.topicStats[0].distinctAttemptedProblems").value(2))
+                .andExpect(jsonPath("$.topicStats[0].distinctSolvedProblems").value(0))
+                .andExpect(jsonPath("$.topicStats[0].totalSubmissions").value(3))
+                .andExpect(jsonPath("$.topicStats[0].acceptedSubmissions").value(0))
+                .andExpect(jsonPath("$.topicStats[0].wrongAnswerSubmissions").value(2))
+                .andExpect(jsonPath("$.topicStats[0].otherErrorSubmissions").value(1))
+                .andExpect(jsonPath("$.topicStats[0].acceptanceRate").value(0.0))
+                .andExpect(jsonPath("$.topicStats[0].weak").value(true))
+                .andExpect(jsonPath("$.topicStats[0].strengthLevel").value("WEAK"))
+                .andExpect(jsonPath("$.topicStats[1].topic").value("Arrays"))
+                .andExpect(jsonPath("$.topicStats[1].weak").value(false))
+                .andExpect(jsonPath("$.topicStats[1].strengthLevel").value("STRONG"))
+                .andExpect(jsonPath("$.weakTopics[0]").value("Graphs"));
 
         verify(studentService).getDashboardStatistics("alice_dev");
     }

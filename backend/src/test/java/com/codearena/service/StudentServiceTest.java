@@ -4,6 +4,7 @@ import com.codearena.dto.ChangePasswordRequest;
 import com.codearena.dto.DifficultyStatsDto;
 import com.codearena.dto.RecentSubmissionDto;
 import com.codearena.dto.StudentDashboardStatsResponse;
+import com.codearena.dto.TopicStatsDto;
 import com.codearena.dto.UpdateProfileRequest;
 import com.codearena.dto.UserResponse;
 import com.codearena.entity.Problem;
@@ -568,5 +569,189 @@ class StudentServiceTest {
         assertThrows(ValidationException.class,
                 () -> studentService.changePassword("emma_coder", new ChangePasswordRequest("oldPass1", "newPass1", "mismatch")));
         verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    // ==========================================
+    // Topic-Wise Performance Analytics Tests (Phase F.3.1)
+    // ==========================================
+
+    private Problem problemWithTopic(Long id, String title, ProblemDifficulty diff, String topic) {
+        Problem p = new Problem();
+        p.setId(id);
+        p.setTitle(title);
+        p.setDifficulty(diff);
+        p.setTopic(topic);
+        return p;
+    }
+
+    private TopicStatsDto findTopic(List<TopicStatsDto> stats, String topic) {
+        return stats.stream()
+                .filter(t -> topic.equals(t.getTopic()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing topic stats for: " + topic));
+    }
+
+    @Test
+    @DisplayName("Topic stats always include all 12 canonical topics and classify empty stats as NOT_ATTEMPTED")
+    void testTopicStatsEmptyAllTwelveTopics() {
+        when(userRepository.findByUsernameIgnoreCase("emma_coder")).thenReturn(Optional.of(sampleUser));
+        when(problemRepository.findAllByOrderByIdAsc()).thenReturn(List.of(
+                problemWithTopic(1L, "Hello World", ProblemDifficulty.EASY, "Fundamentals"),
+                problemWithTopic(2L, "Add Two Numbers", ProblemDifficulty.EASY, "Mathematics"),
+                problemWithTopic(11L, "Two Sum", ProblemDifficulty.MEDIUM, "Hashing")
+        ));
+        when(submissionRepository.findProblemIdAndStatusByUserId(101L)).thenReturn(Collections.emptyList());
+
+        StudentDashboardStatsResponse stats = studentService.getDashboardStatistics("emma_coder");
+
+        assertEquals(12, stats.getTopicStats().size());
+        assertEquals(Problem.ALLOWED_TOPICS, stats.getTopicStats().stream().map(TopicStatsDto::getTopic).toList());
+        assertTrue(stats.getWeakTopics().isEmpty());
+        assertEquals(1L, findTopic(stats.getTopicStats(), "Fundamentals").getTotalProblems());
+        assertEquals(1L, findTopic(stats.getTopicStats(), "Mathematics").getTotalProblems());
+        assertEquals(1L, findTopic(stats.getTopicStats(), "Hashing").getTotalProblems());
+        assertEquals(0L, findTopic(stats.getTopicStats(), "Graphs").getTotalProblems());
+
+        for (TopicStatsDto topic : stats.getTopicStats()) {
+            assertEquals(0L, topic.getDistinctAttemptedProblems());
+            assertEquals(0L, topic.getDistinctSolvedProblems());
+            assertEquals(0L, topic.getTotalSubmissions());
+            assertEquals(0.0, topic.getAcceptanceRate());
+            assertFalse(topic.isWeak());
+            assertEquals("NOT_ATTEMPTED", topic.getStrengthLevel());
+        }
+    }
+
+    @Test
+    @DisplayName("Topic stats deduplicate multiple submissions per problem and exclude in-flight from acceptance rate")
+    void testTopicStatsMultipleSubmissionsSameProblem() {
+        when(userRepository.findByUsernameIgnoreCase("emma_coder")).thenReturn(Optional.of(sampleUser));
+        when(problemRepository.findAllByOrderByIdAsc()).thenReturn(List.of(
+                problemWithTopic(11L, "Two Sum", ProblemDifficulty.MEDIUM, "Hashing"),
+                problemWithTopic(8L, "Valid Anagram", ProblemDifficulty.EASY, "Hashing")
+        ));
+        // Problem 11: WA, RUNTIME_ERROR, ACCEPTED, ACCEPTED, PENDING -> 5 total, 4 completed, 2 AC, 1 WA, 1 other
+        // Acceptance rate = 2 / 4 = 50.0% -> DEVELOPING (not weak!)
+        when(submissionRepository.findProblemIdAndStatusByUserId(101L)).thenReturn(List.of(
+                new Object[]{11L, "WRONG_ANSWER"},
+                new Object[]{11L, "RUNTIME_ERROR"},
+                new Object[]{11L, "ACCEPTED"},
+                new Object[]{11L, "ACCEPTED"},
+                new Object[]{11L, "PENDING"}
+        ));
+
+        StudentDashboardStatsResponse stats = studentService.getDashboardStatistics("emma_coder");
+        TopicStatsDto hashing = findTopic(stats.getTopicStats(), "Hashing");
+
+        assertEquals(2L, hashing.getTotalProblems());
+        assertEquals(1L, hashing.getDistinctAttemptedProblems());
+        assertEquals(1L, hashing.getDistinctSolvedProblems());
+        assertEquals(5L, hashing.getTotalSubmissions());
+        assertEquals(2L, hashing.getAcceptedSubmissions());
+        assertEquals(1L, hashing.getWrongAnswerSubmissions());
+        assertEquals(1L, hashing.getOtherErrorSubmissions());
+        assertEquals(50.0, hashing.getAcceptanceRate());
+        assertFalse(hashing.isWeak());
+        assertEquals("DEVELOPING", hashing.getStrengthLevel());
+    }
+
+    @Test
+    @DisplayName("Topic stats classify WEAK, STRONG, DEVELOPING, INSUFFICIENT_DATA, and NOT_ATTEMPTED deterministically")
+    void testTopicStatsStrengthAndWeakTopicOrdering() {
+        when(userRepository.findByUsernameIgnoreCase("emma_coder")).thenReturn(Optional.of(sampleUser));
+        when(problemRepository.findAllByOrderByIdAsc()).thenReturn(List.of(
+                problemWithTopic(1L, "Hello World", ProblemDifficulty.EASY, "Fundamentals"),
+                problemWithTopic(12L, "Move Zeroes", ProblemDifficulty.MEDIUM, "Arrays"),
+                problemWithTopic(13L, "Max Subarray", ProblemDifficulty.MEDIUM, "Arrays"),
+                problemWithTopic(19L, "Coin Change", ProblemDifficulty.MEDIUM, "Dynamic Programming"),
+                problemWithTopic(22L, "LIS", ProblemDifficulty.HARD, "Dynamic Programming"),
+                problemWithTopic(24L, "Grid BFS", ProblemDifficulty.HARD, "Graphs"),
+                problemWithTopic(25L, "Course Schedule", ProblemDifficulty.HARD, "Graphs")
+        ));
+
+        when(submissionRepository.findProblemIdAndStatusByUserId(101L)).thenReturn(List.of(
+                // Arrays: 3 AC / 4 completed = 75.0% -> STRONG
+                new Object[]{12L, "ACCEPTED"},
+                new Object[]{12L, "ACCEPTED"},
+                new Object[]{13L, "ACCEPTED"},
+                new Object[]{13L, "WRONG_ANSWER"},
+                // Graphs: 0 AC / 3 completed (2 failed problems) = 0.0% -> WEAK (ranked #1)
+                new Object[]{24L, "WRONG_ANSWER"},
+                new Object[]{24L, "TIME_LIMIT_EXCEEDED"},
+                new Object[]{25L, "COMPILATION_ERROR"},
+                // Dynamic Programming: 1 AC / 3 completed = 33.3% -> WEAK (ranked #2)
+                new Object[]{19L, "WRONG_ANSWER"},
+                new Object[]{19L, "ACCEPTED"},
+                new Object[]{22L, "WRONG_ANSWER"},
+                // Fundamentals: 2 failed only (< 3 completed) -> INSUFFICIENT_DATA (NOT weak!)
+                new Object[]{1L, "WRONG_ANSWER"},
+                new Object[]{1L, "RUNTIME_ERROR"}
+        ));
+
+        StudentDashboardStatsResponse stats = studentService.getDashboardStatistics("emma_coder");
+
+        TopicStatsDto arrays = findTopic(stats.getTopicStats(), "Arrays");
+        assertTrue(!arrays.isWeak());
+        assertEquals("STRONG", arrays.getStrengthLevel());
+        assertEquals(75.0, arrays.getAcceptanceRate());
+
+        TopicStatsDto graphs = findTopic(stats.getTopicStats(), "Graphs");
+        assertTrue(graphs.isWeak());
+        assertEquals("WEAK", graphs.getStrengthLevel());
+        assertEquals(0.0, graphs.getAcceptanceRate());
+        assertEquals(2L, graphs.getDistinctAttemptedProblems());
+        assertEquals(0L, graphs.getDistinctSolvedProblems());
+
+        TopicStatsDto dp = findTopic(stats.getTopicStats(), "Dynamic Programming");
+        assertTrue(dp.isWeak());
+        assertEquals("WEAK", dp.getStrengthLevel());
+        assertEquals(33.3, dp.getAcceptanceRate());
+
+        TopicStatsDto fundamentals = findTopic(stats.getTopicStats(), "Fundamentals");
+        assertFalse(fundamentals.isWeak());
+        assertEquals("INSUFFICIENT_DATA", fundamentals.getStrengthLevel());
+        assertEquals(0.0, fundamentals.getAcceptanceRate());
+        assertEquals(2L, fundamentals.getTotalSubmissions());
+
+        TopicStatsDto sorting = findTopic(stats.getTopicStats(), "Sorting");
+        assertFalse(sorting.isWeak());
+        assertEquals("NOT_ATTEMPTED", sorting.getStrengthLevel());
+
+        // Weak topics ordered deterministically: Graphs (0.0%) before Dynamic Programming (33.3%)
+        assertEquals(List.of("Graphs", "Dynamic Programming"), stats.getWeakTopics());
+    }
+
+    @Test
+    @DisplayName("Topic stats query only the authenticated student's userId (student isolation)")
+    void testTopicStatsStudentIsolation() {
+        when(userRepository.findByUsernameIgnoreCase("emma_coder")).thenReturn(Optional.of(sampleUser));
+        when(problemRepository.findAllByOrderByIdAsc()).thenReturn(List.of(
+                problemWithTopic(11L, "Two Sum", ProblemDifficulty.MEDIUM, "Hashing")
+        ));
+        when(submissionRepository.findProblemIdAndStatusByUserId(101L)).thenReturn(Collections.emptyList());
+
+        StudentDashboardStatsResponse stats = studentService.getDashboardStatistics("emma_coder");
+
+        verify(submissionRepository).findProblemIdAndStatusByUserId(101L);
+        verify(submissionRepository, never()).findProblemIdAndStatusByUserId(argThat(id -> !Long.valueOf(101L).equals(id)));
+        assertTrue(stats.getWeakTopics().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Topic stats normalize mixed-case or blank topic values safely without throwing")
+    void testTopicStatsNormalizesTopicCasingAndIgnoresUnknownProblems() {
+        when(problemRepository.findAllByOrderByIdAsc()).thenReturn(List.of(
+                problemWithTopic(1L, "Hello", ProblemDifficulty.EASY, "  "),
+                problemWithTopic(2L, "Two Sum", ProblemDifficulty.MEDIUM, "hashing")
+        ));
+        when(submissionRepository.findProblemIdAndStatusByUserId(101L)).thenReturn(List.of(
+                new Object[]{999L, "ACCEPTED"}, // unknown problem ID ignored safely
+                new Object[]{2L, "ACCEPTED"}
+        ));
+
+        List<TopicStatsDto> topicStats = studentService.buildTopicStats(101L);
+
+        assertEquals(1L, findTopic(topicStats, "Fundamentals").getTotalProblems());
+        assertEquals(1L, findTopic(topicStats, "Hashing").getDistinctSolvedProblems());
     }
 }

@@ -4,6 +4,7 @@ import com.codearena.dto.ChangePasswordRequest;
 import com.codearena.dto.DifficultyStatsDto;
 import com.codearena.dto.RecentSubmissionDto;
 import com.codearena.dto.StudentDashboardStatsResponse;
+import com.codearena.dto.TopicStatsDto;
 import com.codearena.dto.UpdateProfileRequest;
 import com.codearena.dto.UserResponse;
 import com.codearena.entity.Problem;
@@ -20,7 +21,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,6 +51,9 @@ import org.springframework.web.multipart.MultipartFile;
 public class StudentService {
 
     private static final Logger log = LoggerFactory.getLogger(StudentService.class);
+    static final int MIN_COMPLETED_SUBMISSIONS_FOR_WEAK_TOPIC = 3;
+    static final double WEAK_ACCEPTANCE_RATE_THRESHOLD = 50.0;
+    static final double STRONG_ACCEPTANCE_RATE_THRESHOLD = 75.0;
     private final UserRepository userRepository;
     private final ProfilePhotoStorageService profilePhotoStorageService;
     private final ProblemRepository problemRepository;
@@ -230,6 +239,16 @@ public class StudentService {
         List<Submission> recentEntities = submissionRepository.findTop5ByUserIdOrderBySubmittedAtDescIdDesc(userId);
         List<RecentSubmissionDto> recentSubmissions = buildRecentSubmissions(recentEntities);
 
+        // 8. Topic-wise performance analytics across all 12 canonical topics
+        List<TopicStatsDto> topicStats = buildTopicStats(userId);
+        List<String> weakTopics = topicStats.stream()
+                .filter(TopicStatsDto::isWeak)
+                .sorted(Comparator.comparingDouble(TopicStatsDto::getAcceptanceRate)
+                        .thenComparing(Comparator.comparingLong(TopicStatsDto::getTotalSubmissions).reversed())
+                        .thenComparing(TopicStatsDto::getTopic))
+                .map(TopicStatsDto::getTopic)
+                .toList();
+
         return new StudentDashboardStatsResponse(
                 totalProblems,
                 distinctProblemsSolved,
@@ -240,7 +259,9 @@ public class StudentService {
                 successRate,
                 currentStreakDays,
                 difficulty,
-                recentSubmissions
+                recentSubmissions,
+                topicStats,
+                weakTopics
         );
     }
 
@@ -373,5 +394,140 @@ public class StudentService {
         }
 
         return streak;
+    }
+
+    /**
+     * Computes deterministic topic-wise statistics across all canonical topics in Problem.ALLOWED_TOPICS.
+     *
+     * Uses only two lightweight queries:
+     * - Problem catalog via problemRepository.findAllByOrderByIdAsc()
+     * - Student (problemId, status) pairs via submissionRepository.findProblemIdAndStatusByUserId(userId)
+     *   (never loads sourceCode LOBs).
+     *
+     * Weakness classification rule:
+     * - NOT_ATTEMPTED: distinctAttemptedProblems == 0 -> weak = false
+     * - INSUFFICIENT_DATA: completedSubmissions < 3 -> weak = false (avoids misleading early percentages)
+     * - WEAK: completedSubmissions >= 3 AND (acceptanceRate < 50.0% OR (distinctAttemptedProblems >= 2 AND distinctSolvedProblems == 0))
+     * - STRONG: completedSubmissions >= 3 AND acceptanceRate >= 75.0%
+     * - DEVELOPING: otherwise (50.0% <= acceptanceRate < 75.0%)
+     */
+    List<TopicStatsDto> buildTopicStats(Long userId) {
+        Map<String, TopicAccumulator> accumulators = new LinkedHashMap<>();
+        for (String allowedTopic : Problem.ALLOWED_TOPICS) {
+            accumulators.put(allowedTopic, new TopicAccumulator(allowedTopic));
+        }
+
+        List<Problem> allProblems = problemRepository.findAllByOrderByIdAsc();
+        Map<Long, String> problemTopicById = new HashMap<>();
+        if (allProblems != null) {
+            for (Problem problem : allProblems) {
+                if (problem == null || problem.getId() == null) {
+                    continue;
+                }
+                String canonicalTopic = resolveCanonicalTopic(problem.getTopic());
+                problemTopicById.put(problem.getId(), canonicalTopic);
+                accumulators.get(canonicalTopic).totalProblems++;
+            }
+        }
+
+        List<Object[]> submissionRows = submissionRepository.findProblemIdAndStatusByUserId(userId);
+        if (submissionRows != null) {
+            for (Object[] row : submissionRows) {
+                if (row == null || row.length < 2 || !(row[0] instanceof Long problemId)) {
+                    continue;
+                }
+                String topic = problemTopicById.get(problemId);
+                if (topic == null) {
+                    continue;
+                }
+                String status = row[1] instanceof String s ? s : "";
+                TopicAccumulator acc = accumulators.get(topic);
+                acc.attemptedProblemIds.add(problemId);
+                acc.totalSubmissions++;
+
+                if ("ACCEPTED".equals(status)) {
+                    acc.acceptedSubmissions++;
+                    acc.solvedProblemIds.add(problemId);
+                } else if ("WRONG_ANSWER".equals(status)) {
+                    acc.wrongAnswerSubmissions++;
+                } else if (!"PENDING".equals(status) && !"RUNNING".equals(status)) {
+                    acc.otherErrorSubmissions++;
+                }
+            }
+        }
+
+        List<TopicStatsDto> results = new ArrayList<>(accumulators.size());
+        for (TopicAccumulator acc : accumulators.values()) {
+            long distinctAttempted = acc.attemptedProblemIds.size();
+            long distinctSolved = acc.solvedProblemIds.size();
+            long completedSubmissions = acc.acceptedSubmissions
+                    + acc.wrongAnswerSubmissions
+                    + acc.otherErrorSubmissions;
+
+            double acceptanceRate = 0.0;
+            if (completedSubmissions > 0) {
+                double rawRate = ((double) acc.acceptedSubmissions / (double) completedSubmissions) * 100.0;
+                acceptanceRate = BigDecimal.valueOf(rawRate).setScale(1, RoundingMode.HALF_UP).doubleValue();
+            }
+
+            boolean weak = false;
+            String strengthLevel;
+            if (distinctAttempted == 0) {
+                strengthLevel = "NOT_ATTEMPTED";
+            } else if (completedSubmissions < MIN_COMPLETED_SUBMISSIONS_FOR_WEAK_TOPIC) {
+                strengthLevel = "INSUFFICIENT_DATA";
+            } else if (acceptanceRate < WEAK_ACCEPTANCE_RATE_THRESHOLD
+                    || (distinctAttempted >= 2 && distinctSolved == 0)) {
+                weak = true;
+                strengthLevel = "WEAK";
+            } else if (acceptanceRate >= STRONG_ACCEPTANCE_RATE_THRESHOLD) {
+                strengthLevel = "STRONG";
+            } else {
+                strengthLevel = "DEVELOPING";
+            }
+
+            results.add(new TopicStatsDto(
+                    acc.topic,
+                    acc.totalProblems,
+                    distinctAttempted,
+                    distinctSolved,
+                    acc.totalSubmissions,
+                    acc.acceptedSubmissions,
+                    acc.wrongAnswerSubmissions,
+                    acc.otherErrorSubmissions,
+                    acceptanceRate,
+                    weak,
+                    strengthLevel
+            ));
+        }
+        return results;
+    }
+
+    private String resolveCanonicalTopic(String rawTopic) {
+        if (rawTopic == null || rawTopic.isBlank()) {
+            return Problem.DEFAULT_TOPIC;
+        }
+        String trimmed = rawTopic.trim();
+        for (String allowed : Problem.ALLOWED_TOPICS) {
+            if (allowed.equalsIgnoreCase(trimmed)) {
+                return allowed;
+            }
+        }
+        return Problem.DEFAULT_TOPIC;
+    }
+
+    private static final class TopicAccumulator {
+        final String topic;
+        long totalProblems;
+        final Set<Long> attemptedProblemIds = new HashSet<>();
+        final Set<Long> solvedProblemIds = new HashSet<>();
+        long totalSubmissions;
+        long acceptedSubmissions;
+        long wrongAnswerSubmissions;
+        long otherErrorSubmissions;
+
+        TopicAccumulator(String topic) {
+            this.topic = topic;
+        }
     }
 }
