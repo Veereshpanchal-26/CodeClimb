@@ -18,14 +18,11 @@ import com.codearena.repository.ProblemRepository;
 import com.codearena.repository.SubmissionRepository;
 import com.codearena.repository.TestCaseRepository;
 import com.codearena.repository.UserRepository;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.stream.Collectors;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -35,7 +32,6 @@ import org.springframework.stereotype.Service;
 public class SubmissionService {
 
     private static final Logger log = LoggerFactory.getLogger(SubmissionService.class);
-    private static final Pattern RUNTIME_MILLIS_PATTERN = Pattern.compile("^(\\d+) ms$");
     static final int MAX_COMPILE_OUTPUT_BYTES = 8 * 1024;
     static final int MAX_DIAGNOSTIC_FIELD_BYTES = 4 * 1024;
 
@@ -149,8 +145,8 @@ public class SubmissionService {
                 if ("SUCCESS".equals(executionStatus)) {
                     executionTimeMs = addRuntimeIfAvailable(executionTimeMs, executionResponse);
                     peakMemoryKb = updatePeakMemoryIfAvailable(peakMemoryKb, executionResponse);
-                    if (!normalizeOutput(executionResponse.getStdout())
-                            .equals(normalizeOutput(testCase.getExpectedOutput()))) {
+                    if (!ExecutionTextUtils.normalizeOutput(executionResponse.getStdout())
+                            .equals(ExecutionTextUtils.normalizeOutput(testCase.getExpectedOutput()))) {
                         finalStatus = "WRONG_ANSWER";
                         diagnostics = buildWrongAnswerDiagnostics(testCase, testCaseNumber, executionResponse.getStdout());
                         break;
@@ -285,29 +281,8 @@ public class SubmissionService {
         };
     }
 
-    private String normalizeOutput(String output) {
-        if (output == null || output.isEmpty()) {
-            return "";
-        }
-
-        String[] lines = output.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
-        for (int i = 0; i < lines.length; i++) {
-            int end = lines[i].length();
-            while (end > 0 && (lines[i].charAt(end - 1) == ' ' || lines[i].charAt(end - 1) == '\t')) {
-                end--;
-            }
-            lines[i] = lines[i].substring(0, end);
-        }
-
-        int end = lines.length;
-        while (end > 0 && lines[end - 1].isEmpty()) {
-            end--;
-        }
-        return String.join("\n", java.util.Arrays.copyOf(lines, end));
-    }
-
     private long addRuntimeIfAvailable(long accumulatedMillis, CodeExecutionResponse response) {
-        OptionalLong runtimeMillis = parseRuntimeMillis(response.getTime());
+        OptionalLong runtimeMillis = ExecutionTextUtils.parseRuntimeMillis(response.getTime());
         if (runtimeMillis.isEmpty()) {
             return accumulatedMillis;
         }
@@ -317,21 +292,6 @@ public class SubmissionService {
             return accumulatedMillis;
         }
         return accumulatedMillis + value;
-    }
-
-    private OptionalLong parseRuntimeMillis(String time) {
-        if (time == null) {
-            return OptionalLong.empty();
-        }
-        Matcher matcher = RUNTIME_MILLIS_PATTERN.matcher(time.trim());
-        if (!matcher.matches()) {
-            return OptionalLong.empty();
-        }
-        try {
-            return OptionalLong.of(Long.parseLong(matcher.group(1)));
-        } catch (NumberFormatException ex) {
-            return OptionalLong.empty();
-        }
     }
 
     private Long updatePeakMemoryIfAvailable(Long currentPeakKb, CodeExecutionResponse response) {
@@ -401,9 +361,9 @@ public class SubmissionService {
                 false,
                 null,
                 null,
-                truncateUtf8(testCase.getInputData(), MAX_DIAGNOSTIC_FIELD_BYTES, true),
-                truncateUtf8(testCase.getExpectedOutput(), MAX_DIAGNOSTIC_FIELD_BYTES, true),
-                truncateUtf8(actualOutput, MAX_DIAGNOSTIC_FIELD_BYTES, true),
+                ExecutionTextUtils.truncateUtf8(testCase.getInputData(), MAX_DIAGNOSTIC_FIELD_BYTES, true),
+                ExecutionTextUtils.truncateUtf8(testCase.getExpectedOutput(), MAX_DIAGNOSTIC_FIELD_BYTES, true),
+                ExecutionTextUtils.truncateUtf8(actualOutput, MAX_DIAGNOSTIC_FIELD_BYTES, true),
                 "Output did not match expected output on sample test case " + testCaseNumber + "."
         );
     }
@@ -418,7 +378,7 @@ public class SubmissionService {
             case "COMPILATION_ERROR" -> new SubmissionDiagnostics(
                     null,
                     null,
-                    truncateUtf8(executionResponse.getCompileOutput(), MAX_COMPILE_OUTPUT_BYTES, false),
+                    ExecutionTextUtils.truncateUtf8(executionResponse.getCompileOutput(), MAX_COMPILE_OUTPUT_BYTES, false),
                     null,
                     null,
                     null,
@@ -442,7 +402,7 @@ public class SubmissionService {
                         testCaseNumber,
                         false,
                         null,
-                        truncateUtf8(executionResponse.getStderr(), MAX_DIAGNOSTIC_FIELD_BYTES, false),
+                        ExecutionTextUtils.truncateUtf8(executionResponse.getStderr(), MAX_DIAGNOSTIC_FIELD_BYTES, false),
                         null,
                         null,
                         null,
@@ -472,24 +432,6 @@ public class SubmissionService {
             default -> "The code execution service encountered an unexpected error. Please try again later.";
         };
         return new SubmissionDiagnostics(null, null, null, null, null, null, null, message);
-    }
-
-    private static String truncateUtf8(String value, int maxBytes, boolean preserveEmpty) {
-        if (value == null) {
-            return preserveEmpty ? "" : null;
-        }
-        if (value.isEmpty()) {
-            return preserveEmpty ? "" : null;
-        }
-        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length <= maxBytes) {
-            return value;
-        }
-        int end = maxBytes;
-        while (end > 0 && (bytes[end] & 0xC0) == 0x80) {
-            end--;
-        }
-        return new String(bytes, 0, end, StandardCharsets.UTF_8);
     }
 
     private record SubmissionDiagnostics(

@@ -10,13 +10,9 @@ import com.codearena.exception.ProblemNotFoundException;
 import com.codearena.exception.ValidationException;
 import com.codearena.repository.ProblemRepository;
 import com.codearena.repository.TestCaseRepository;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalLong;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -33,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class SampleExecutionService {
 
     private static final Logger log = LoggerFactory.getLogger(SampleExecutionService.class);
-    private static final Pattern RUNTIME_MILLIS_PATTERN = Pattern.compile("^(\\d+) ms$");
 
     static final int MAX_COMPILE_OUTPUT_BYTES = 8 * 1024;
     static final int MAX_SAMPLE_FIELD_BYTES = 4 * 1024;
@@ -107,8 +102,8 @@ public class SampleExecutionService {
             int caseNumber = i + 1;
             String stdin = sample.getInputData() != null ? sample.getInputData() : "";
             String expectedOutput = sample.getExpectedOutput() != null ? sample.getExpectedOutput() : "";
-            String boundedInput = truncateUtf8(stdin, MAX_SAMPLE_FIELD_BYTES, true);
-            String boundedExpected = truncateUtf8(expectedOutput, MAX_SAMPLE_FIELD_BYTES, true);
+            String boundedInput = ExecutionTextUtils.truncateUtf8(stdin, MAX_SAMPLE_FIELD_BYTES, true);
+            String boundedExpected = ExecutionTextUtils.truncateUtf8(expectedOutput, MAX_SAMPLE_FIELD_BYTES, true);
 
             CodeExecutionRequest execRequest = new CodeExecutionRequest();
             execRequest.setLanguage(request.getLanguage());
@@ -136,18 +131,19 @@ public class SampleExecutionService {
             }
 
             String rawStatus = execResponse.getStatus();
-            Long timeMs = toNullableLong(parseRuntimeMillis(execResponse.getTime()));
+            Long timeMs = toNullableLong(ExecutionTextUtils.parseRuntimeMillis(execResponse.getTime()));
             Long memoryKb = toSafeMemoryKb(execResponse.getMemory());
 
             if (CodeExecutionService.STATUS_SUCCESS.equals(rawStatus)) {
                 String stdout = execResponse.getStdout() != null ? execResponse.getStdout() : "";
-                boolean matched = normalizeOutput(stdout).equals(normalizeOutput(expectedOutput));
+                boolean matched = ExecutionTextUtils.normalizeOutput(stdout)
+                        .equals(ExecutionTextUtils.normalizeOutput(expectedOutput));
                 if (matched) {
                     passedCount++;
                     results.add(new SampleTestCaseResultDto(
                             caseNumber, sample.getSortOrder(), STATUS_PASSED, true,
                             boundedInput, boundedExpected,
-                            truncateUtf8(stdout, MAX_SAMPLE_FIELD_BYTES, true),
+                            ExecutionTextUtils.truncateUtf8(stdout, MAX_SAMPLE_FIELD_BYTES, true),
                             timeMs, memoryKb, null
                     ));
                 } else {
@@ -157,7 +153,7 @@ public class SampleExecutionService {
                     results.add(new SampleTestCaseResultDto(
                             caseNumber, sample.getSortOrder(), STATUS_WRONG_ANSWER, false,
                             boundedInput, boundedExpected,
-                            truncateUtf8(stdout, MAX_SAMPLE_FIELD_BYTES, true),
+                            ExecutionTextUtils.truncateUtf8(stdout, MAX_SAMPLE_FIELD_BYTES, true),
                             timeMs, memoryKb, null
                     ));
                 }
@@ -174,7 +170,7 @@ public class SampleExecutionService {
                         passedCount,
                         samples.size(),
                         evaluatedCount,
-                        truncateUtf8(execResponse.getCompileOutput(), MAX_COMPILE_OUTPUT_BYTES, false),
+                        ExecutionTextUtils.truncateUtf8(execResponse.getCompileOutput(), MAX_COMPILE_OUTPUT_BYTES, false),
                         "Compilation failed. Review the compiler output and try again.",
                         results
                 );
@@ -187,9 +183,9 @@ public class SampleExecutionService {
                 results.add(new SampleTestCaseResultDto(
                         caseNumber, sample.getSortOrder(), STATUS_RUNTIME_ERROR, false,
                         boundedInput, boundedExpected,
-                        truncateUtf8(execResponse.getStdout(), MAX_SAMPLE_FIELD_BYTES, true),
+                        ExecutionTextUtils.truncateUtf8(execResponse.getStdout(), MAX_SAMPLE_FIELD_BYTES, true),
                         timeMs, memoryKb,
-                        truncateUtf8(execResponse.getStderr(), MAX_SAMPLE_FIELD_BYTES, false)
+                        ExecutionTextUtils.truncateUtf8(execResponse.getStderr(), MAX_SAMPLE_FIELD_BYTES, false)
                 ));
                 continue;
             }
@@ -256,60 +252,11 @@ public class SampleExecutionService {
         };
     }
 
-    static String normalizeOutput(String output) {
-        if (output == null || output.isEmpty()) {
-            return "";
-        }
-        String[] lines = output.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
-        for (int i = 0; i < lines.length; i++) {
-            int end = lines[i].length();
-            while (end > 0 && (lines[i].charAt(end - 1) == ' ' || lines[i].charAt(end - 1) == '\t')) {
-                end--;
-            }
-            lines[i] = lines[i].substring(0, end);
-        }
-        int end = lines.length;
-        while (end > 0 && lines[end - 1].isEmpty()) {
-            end--;
-        }
-        return String.join("\n", Arrays.copyOf(lines, end));
-    }
-
-    private static OptionalLong parseRuntimeMillis(String time) {
-        if (time == null) {
-            return OptionalLong.empty();
-        }
-        Matcher matcher = RUNTIME_MILLIS_PATTERN.matcher(time.trim());
-        if (!matcher.matches()) {
-            return OptionalLong.empty();
-        }
-        try {
-            return OptionalLong.of(Long.parseLong(matcher.group(1)));
-        } catch (NumberFormatException ex) {
-            return OptionalLong.empty();
-        }
-    }
-
     private static Long toNullableLong(OptionalLong optional) {
         return optional.isPresent() ? optional.getAsLong() : null;
     }
 
     private static Long toSafeMemoryKb(Integer memory) {
         return (memory != null && memory >= 0) ? memory.longValue() : null;
-    }
-
-    private static String truncateUtf8(String value, int maxBytes, boolean preserveEmpty) {
-        if (value == null || value.isEmpty()) {
-            return preserveEmpty ? "" : null;
-        }
-        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length <= maxBytes) {
-            return value;
-        }
-        int end = maxBytes;
-        while (end > 0 && (bytes[end] & 0xC0) == 0x80) {
-            end--;
-        }
-        return new String(bytes, 0, end, StandardCharsets.UTF_8);
     }
 }
