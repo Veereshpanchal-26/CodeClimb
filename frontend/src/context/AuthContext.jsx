@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback } from 'react';
 import { apiRequest } from '../services/api';
+import { apiRequestCache } from '../utils/requestCache';
 import { normalizeRole, isAdminRole, isStudentRole } from '../utils/auth';
 
 export { normalizeRole, isAdminRole, isStudentRole };
@@ -20,6 +21,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
+  const [sessionEpoch, setSessionEpoch] = useState(0);
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState(null);
 
   /**
@@ -36,6 +38,8 @@ export function AuthProvider({ children }) {
    */
   const login = useCallback((authData) => {
     if (authData && authData.token && authData.user) {
+      apiRequestCache.clearAll();
+      setSessionEpoch((prev) => prev + 1);
       setToken(authData.token);
       setUser(authData.user);
       setSessionExpiredMessage(null);
@@ -46,6 +50,8 @@ export function AuthProvider({ children }) {
    * Clears in-memory authentication session.
    */
   const logout = useCallback(() => {
+    apiRequestCache.clearAll();
+    setSessionEpoch((prev) => prev + 1);
     setToken(null);
     setUser(null);
   }, []);
@@ -86,9 +92,12 @@ export function AuthProvider({ children }) {
     return profile;
   }, [token, authFetch]);
 
+  const sessionKey = token && user?.id != null ? `${user.id}:${sessionEpoch}` : null;
+
   const value = {
     user,
     token,
+    sessionKey,
     isAuthenticated: Boolean(token && user),
     isAdmin: Boolean(token && user && isAdminRole(user.role)),
     login,

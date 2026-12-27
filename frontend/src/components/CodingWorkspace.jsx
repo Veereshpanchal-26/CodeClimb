@@ -9,6 +9,7 @@ import {
 } from '../services/api';
 import WorkspacePreviousSubmissions from './WorkspacePreviousSubmissions';
 import { DEFAULT_PROBLEM_TOPIC } from '../utils/problemTopics';
+import { apiRequestCache } from '../utils/requestCache';
 import {
   STARTER_CODE,
   canLoadSubmissionIntoEditor,
@@ -98,7 +99,7 @@ function CodingWorkspace({
   onNavigateDashboard,
   onNavigateSubmissionHistory
 }) {
-  const { authFetch, user } = useAuth();
+  const { authFetch, user, sessionKey } = useAuth();
   const studentId = user?.id;
   const [fetchedProblemList, setFetchedProblemList] = useState([]);
   const problemList = Array.isArray(initialProblems) ? initialProblems : fetchedProblemList;
@@ -147,6 +148,7 @@ function CodingWorkspace({
   const [prevDetailsError, setPrevDetailsError] = useState('');
   const historyRequestIdRef = useRef(0);
   const prevDetailsRequestIdRef = useRef(0);
+  const forceProblemRef = useRef(false);
   const [problemSplit, setProblemSplit] = useState(0.42);
   const [editorSplit, setEditorSplit] = useState(0.38);
   const [activeResize, setActiveResize] = useState(null);
@@ -188,21 +190,26 @@ function CodingWorkspace({
     [problemSubmissions, historyLoaded, historyError]
   );
 
-  const requestSubmissionHistory = useCallback(async () => {
-    const data = await getSubmissionHistory(authFetch);
+  const requestSubmissionHistory = useCallback(async ({ force = false } = {}) => {
+    const data = await apiRequestCache.getOrFetch(
+      sessionKey,
+      'submissions',
+      () => getSubmissionHistory(authFetch),
+      { force }
+    );
     if (!Array.isArray(data)) {
       throw new Error('The submission history service returned an unexpected response.');
     }
     return data;
-  }, [authFetch]);
+  }, [authFetch, sessionKey]);
 
-  const fetchSubmissionHistory = useCallback(() => {
+  const fetchSubmissionHistory = useCallback(({ force = false } = {}) => {
     const requestId = historyRequestIdRef.current + 1;
     historyRequestIdRef.current = requestId;
     setIsLoadingHistory(true);
     setHistoryError('');
 
-    requestSubmissionHistory()
+    requestSubmissionHistory({ force })
       .then((data) => {
         if (requestId === historyRequestIdRef.current) {
           setAllSubmissions(data);
@@ -378,20 +385,26 @@ function CodingWorkspace({
   }, [authFetch, initialProblems]);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
+    const force = forceProblemRef.current;
+    forceProblemRef.current = false;
+    const resourceKey = `problem:${encodeURIComponent(problemId)}`;
 
-    authFetch(`/api/problems/${encodeURIComponent(problemId)}`, {
-      method: 'GET',
-      signal: controller.signal
-    })
+    apiRequestCache.getOrFetch(
+      sessionKey,
+      resourceKey,
+      () => authFetch(`/api/problems/${encodeURIComponent(problemId)}`, { method: 'GET' }),
+      { force }
+    )
       .then((problem) => {
+        if (!active) return;
         if (!problem || typeof problem !== 'object' || !('id' in problem)) {
           throw new Error('The problem service returned an unexpected response.');
         }
         setResult({ key: requestKey, status: 'success', problem, error: '' });
       })
       .catch((error) => {
-        if (controller.signal.aborted) return;
+        if (!active) return;
         setResult({
           key: requestKey,
           status: 'error',
@@ -400,8 +413,10 @@ function CodingWorkspace({
         });
       });
 
-    return () => controller.abort();
-  }, [authFetch, problemId, requestKey]);
+    return () => {
+      active = false;
+    };
+  }, [authFetch, sessionKey, problemId, requestKey]);
 
   const handleLanguageChange = (event) => {
     const nextLanguage = normalizeWorkspaceLanguage(event.target.value);
@@ -648,7 +663,8 @@ function CodingWorkspace({
       }
       if (requestId === submissionRequestIdRef.current) {
         setSubmission(response);
-        fetchSubmissionHistory();
+        apiRequestCache.invalidate(sessionKey, 'submissions');
+        fetchSubmissionHistory({ force: true });
       }
     } catch (error) {
       if (requestId === submissionRequestIdRef.current) {
@@ -864,7 +880,14 @@ function CodingWorkspace({
           <h2>Unable to open this problem</h2>
           <p>{currentResult.error}</p>
           <div className="workspace-error-actions">
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setRetry((value) => value + 1)}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                forceProblemRef.current = true;
+                setRetry((value) => value + 1);
+              }}
+            >
               Try again
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={onNavigateProblems}>
@@ -1042,7 +1065,7 @@ function CodingWorkspace({
                   submissions={problemSubmissions}
                   isLoading={isLoadingHistory}
                   error={historyError}
-                  onRetry={fetchSubmissionHistory}
+                  onRetry={() => fetchSubmissionHistory({ force: true })}
                   selectedSubmissionId={selectedPrevSubmissionId}
                   submissionDetails={prevSubmissionDetails}
                   isLoadingDetails={isLoadingPrevDetails}

@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { getSubmissionHistory } from '../services/api';
 import CodingWorkspace from './CodingWorkspace';
 import {
   DEFAULT_PROBLEM_TOPIC,
   PROBLEM_DIFFICULTIES,
+  PROBLEM_SORT_OPTIONS,
   PROBLEM_STATUSES,
   PROBLEM_TOPICS,
   buildCatalogQueryString,
   buildProblemStatusMap,
   countSolvedProblems,
   filterProblems,
-  parseCatalogQueryParams
+  parseCatalogQueryParams,
+  sortProblems
 } from '../utils/problemTopics';
+import { apiRequestCache } from '../utils/requestCache';
 import { resolveWorkspaceProblemList } from '../utils/workspaceStorage';
 
 const PROBLEMS_PAGE_SIZE = 10;
@@ -78,7 +82,7 @@ function Problems({
   onNavigateDashboard,
   onNavigateSubmissionHistory
 }) {
-  const { authFetch } = useAuth();
+  const { authFetch, sessionKey } = useAuth();
   const [initialFilters] = useState(() => getInitialCatalogFilters(problemId));
   const [listResult, setListResult] = useState({ key: null, status: 'loading', data: [], error: '' });
   const [submissionsResult, setSubmissionsResult] = useState({ key: null, status: 'loading', data: [], error: '' });
@@ -87,12 +91,15 @@ function Problems({
   const [difficultyFilter, setDifficultyFilter] = useState(initialFilters.difficulty);
   const [topicFilter, setTopicFilter] = useState(initialFilters.topic);
   const [statusFilter, setStatusFilter] = useState(initialFilters.status);
+  const [sortBy, setSortBy] = useState(initialFilters.sort);
   const [currentPage, setCurrentPage] = useState(initialFilters.page);
   const [listRetry, setListRetry] = useState(0);
   const [submissionsRetry, setSubmissionsRetry] = useState(0);
   const [detailRetry, setDetailRetry] = useState(0);
+  const forceSubmissionsRef = useRef(false);
+  const forceDetailRef = useRef(false);
   const detailRequestKey = `${problemId}:${detailRetry}`;
-  const submissionsRequestKey = `${listRetry}:${submissionsRetry}`;
+  const submissionsRequestKey = `${sessionKey ?? 'anon'}:${listRetry}:${submissionsRetry}`;
   const listStatus = listResult.key === listRetry ? listResult.status : 'loading';
   const listError = listResult.error;
   const problems = listResult.data;
@@ -132,17 +139,25 @@ function Problems({
   useEffect(() => {
     if (problemId) return undefined;
 
-    const controller = new AbortController();
+    let active = true;
+    const force = forceSubmissionsRef.current;
+    forceSubmissionsRef.current = false;
 
-    authFetch('/api/submissions', { method: 'GET', signal: controller.signal })
+    apiRequestCache.getOrFetch(
+      sessionKey,
+      'submissions',
+      () => getSubmissionHistory(authFetch),
+      { force }
+    )
       .then((data) => {
+        if (!active) return;
         if (!Array.isArray(data)) {
           throw new Error('The submissions service returned an unexpected response.');
         }
         setSubmissionsResult({ key: submissionsRequestKey, status: 'success', data, error: '' });
       })
       .catch((error) => {
-        if (controller.signal.aborted) return;
+        if (!active) return;
         setSubmissionsResult({
           key: submissionsRequestKey,
           status: 'error',
@@ -151,26 +166,34 @@ function Problems({
         });
       });
 
-    return () => controller.abort();
-  }, [authFetch, problemId, submissionsRequestKey]);
+    return () => {
+      active = false;
+    };
+  }, [authFetch, sessionKey, problemId, submissionsRequestKey]);
 
   useEffect(() => {
     if (!problemId || isWorkspace) return undefined;
 
-    const controller = new AbortController();
+    let active = true;
+    const force = forceDetailRef.current;
+    forceDetailRef.current = false;
+    const resourceKey = `problem:${encodeURIComponent(problemId)}`;
 
-    authFetch(`/api/problems/${encodeURIComponent(problemId)}`, {
-      method: 'GET',
-      signal: controller.signal
-    })
+    apiRequestCache.getOrFetch(
+      sessionKey,
+      resourceKey,
+      () => authFetch(`/api/problems/${encodeURIComponent(problemId)}`, { method: 'GET' }),
+      { force }
+    )
       .then((data) => {
+        if (!active) return;
         if (!data || typeof data !== 'object' || !('id' in data)) {
           throw new Error('The problem service returned an unexpected response.');
         }
         setDetailResult({ key: detailRequestKey, status: 'success', data, error: '' });
       })
       .catch((error) => {
-        if (controller.signal.aborted) return;
+        if (!active) return;
         setDetailResult({
           key: detailRequestKey,
           status: 'error',
@@ -179,8 +202,10 @@ function Problems({
         });
       });
 
-    return () => controller.abort();
-  }, [authFetch, problemId, isWorkspace, detailRequestKey]);
+    return () => {
+      active = false;
+    };
+  }, [authFetch, sessionKey, problemId, isWorkspace, detailRequestKey]);
 
   // Restore catalog filter state on browser back/forward navigation.
   useEffect(() => {
@@ -191,6 +216,7 @@ function Problems({
       setDifficultyFilter(parsed.difficulty);
       setTopicFilter(parsed.topic);
       setStatusFilter(parsed.status);
+      setSortBy(parsed.sort);
       setCurrentPage(parsed.page);
     };
 
@@ -210,16 +236,16 @@ function Problems({
     [problems, problemStatusMap]
   );
 
-  const filteredProblems = useMemo(
-    () => filterProblems(problems, {
+  const filteredProblems = useMemo(() => {
+    const filtered = filterProblems(problems, {
       searchQuery,
       difficulty: difficultyFilter,
       topic: topicFilter,
       status: statusFilter,
       statusMap: problemStatusMap
-    }),
-    [problems, searchQuery, difficultyFilter, topicFilter, statusFilter, problemStatusMap]
-  );
+    });
+    return sortProblems(filtered, sortBy, problemStatusMap);
+  }, [problems, searchQuery, difficultyFilter, topicFilter, statusFilter, sortBy, problemStatusMap]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProblems.length / PROBLEMS_PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -241,6 +267,7 @@ function Problems({
       difficulty: difficultyFilter,
       topic: topicFilter,
       status: statusFilter,
+      sort: sortBy,
       page: nextPage
     });
 
@@ -248,7 +275,7 @@ function Problems({
       const nextUrl = `${window.location.pathname}${nextSearch}`;
       window.history.replaceState(window.history.state, '', nextUrl);
     }
-  }, [problemId, searchQuery, difficultyFilter, topicFilter, statusFilter, currentPage, safePage, listStatus]);
+  }, [problemId, searchQuery, difficultyFilter, topicFilter, statusFilter, sortBy, currentPage, safePage, listStatus]);
 
   const hasActiveFilters = Boolean(
     searchQuery.trim()
@@ -279,6 +306,11 @@ function Problems({
 
   const handleStatusChange = (event) => {
     setStatusFilter(event.target.value);
+    setCurrentPage(1);
+  };
+
+  const handleSortChange = (event) => {
+    setSortBy(event.target.value);
     setCurrentPage(1);
   };
 
@@ -339,7 +371,10 @@ function Problems({
           {detailStatus === 'error' && (
             <RequestError
               error={detailError}
-              onRetry={() => setDetailRetry((attempt) => attempt + 1)}
+              onRetry={() => {
+                forceDetailRef.current = true;
+                setDetailRetry((attempt) => attempt + 1);
+              }}
               onNavigateDashboard={null}
             />
           )}
@@ -454,45 +489,57 @@ function Problems({
               </button>
             )}
           </div>
-          <div className="catalog-diff-filters" aria-label="Filter problems by difficulty">
-            {PROBLEM_DIFFICULTIES.map((difficulty) => (
-              <button
-                key={difficulty}
-                type="button"
-                className={`diff-filter-btn ${difficultyFilter === difficulty ? 'active' : ''}`}
-                aria-pressed={difficultyFilter === difficulty}
-                onClick={() => handleDifficultyChange(difficulty)}
-              >
-                {difficulty === 'ALL' ? 'All difficulties' : difficulty[0] + difficulty.slice(1).toLowerCase()}
+          <div className="catalog-filter-controls">
+            <div className="catalog-diff-filters" aria-label="Filter problems by difficulty">
+              {PROBLEM_DIFFICULTIES.map((difficulty) => (
+                <button
+                  key={difficulty}
+                  type="button"
+                  className={`diff-filter-btn ${difficultyFilter === difficulty ? 'active' : ''}`}
+                  aria-pressed={difficultyFilter === difficulty}
+                  onClick={() => handleDifficultyChange(difficulty)}
+                >
+                  {difficulty === 'ALL' ? 'All difficulties' : difficulty[0] + difficulty.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </div>
+            <select
+              className="catalog-topic-select"
+              value={topicFilter}
+              onChange={handleTopicChange}
+              aria-label="Filter problems by topic"
+            >
+              <option value="ALL">All topics</option>
+              {PROBLEM_TOPICS.map((topic) => (
+                <option key={topic} value={topic}>{topic}</option>
+              ))}
+            </select>
+            <select
+              className="catalog-topic-select catalog-status-select"
+              value={statusFilter}
+              onChange={handleStatusChange}
+              aria-label="Filter problems by solved status"
+            >
+              {PROBLEM_STATUSES.map((status) => (
+                <option key={status} value={status}>{STATUS_FILTER_LABELS[status]}</option>
+              ))}
+            </select>
+            <select
+              className="catalog-topic-select catalog-sort-select"
+              value={sortBy}
+              onChange={handleSortChange}
+              aria-label="Sort problems"
+            >
+              {PROBLEM_SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+            {hasActiveFilters && (
+              <button type="button" className="btn btn-ghost btn-sm catalog-clear-filters" onClick={clearFilters}>
+                Clear filters
               </button>
-            ))}
+            )}
           </div>
-          <select
-            className="catalog-topic-select"
-            value={topicFilter}
-            onChange={handleTopicChange}
-            aria-label="Filter problems by topic"
-          >
-            <option value="ALL">All topics</option>
-            {PROBLEM_TOPICS.map((topic) => (
-              <option key={topic} value={topic}>{topic}</option>
-            ))}
-          </select>
-          <select
-            className="catalog-topic-select catalog-status-select"
-            value={statusFilter}
-            onChange={handleStatusChange}
-            aria-label="Filter problems by solved status"
-          >
-            {PROBLEM_STATUSES.map((status) => (
-              <option key={status} value={status}>{STATUS_FILTER_LABELS[status]}</option>
-            ))}
-          </select>
-          {hasActiveFilters && (
-            <button type="button" className="btn btn-ghost btn-sm catalog-clear-filters" onClick={clearFilters}>
-              Clear filters
-            </button>
-          )}
         </div>
 
         {listStatus === 'success' && submissionsStatus === 'error' && (
@@ -505,7 +552,10 @@ function Problems({
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => setSubmissionsRetry((attempt) => attempt + 1)}
+              onClick={() => {
+                forceSubmissionsRef.current = true;
+                setSubmissionsRetry((attempt) => attempt + 1);
+              }}
             >
               Retry
             </button>

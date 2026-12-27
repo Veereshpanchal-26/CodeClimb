@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getSubmissionDetails, getSubmissionHistory } from '../services/api';
+import { apiRequestCache } from '../utils/requestCache';
 import {
   PRIMARY_VERDICT_OPTIONS,
   VERDICT_LABELS,
@@ -26,7 +27,7 @@ function formatDateTime(value) {
 }
 
 function SubmissionHistory({ onNavigateWorkspace }) {
-  const { authFetch } = useAuth();
+  const { authFetch, sessionKey } = useAuth();
   const [submissions, setSubmissions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
@@ -112,13 +113,18 @@ function SubmissionHistory({ onNavigateWorkspace }) {
     setCurrentPage(1);
   };
 
-  const requestSubmissions = useCallback(async () => {
-    const response = await getSubmissionHistory(authFetch);
+  const requestSubmissions = useCallback(async ({ force = false } = {}) => {
+    const response = await apiRequestCache.getOrFetch(
+      sessionKey,
+      'submissions',
+      () => getSubmissionHistory(authFetch),
+      { force }
+    );
     if (!Array.isArray(response)) {
       throw new Error('The submission history service returned an unexpected response.');
     }
     return response;
-  }, [authFetch]);
+  }, [authFetch, sessionKey]);
 
   useEffect(() => {
     let active = true;
@@ -154,7 +160,7 @@ function SubmissionHistory({ onNavigateWorkspace }) {
     historyRequestId.current = requestId;
     setIsLoading(true);
     setHistoryError('');
-    requestSubmissions()
+    requestSubmissions({ force: true })
       .then((response) => {
         if (historyRequestId.current === requestId) {
           setHistoryError('');

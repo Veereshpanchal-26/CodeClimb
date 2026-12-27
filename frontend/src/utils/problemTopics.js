@@ -25,11 +25,38 @@ export const PROBLEM_DIFFICULTIES = ['ALL', 'EASY', 'MEDIUM', 'HARD'];
 
 export const PROBLEM_STATUSES = ['ALL', 'SOLVED', 'ATTEMPTED', 'NEW'];
 
+export const DEFAULT_PROBLEM_SORT = 'id-asc';
+
+export const PROBLEM_SORT_OPTIONS = [
+  { value: 'id-asc', label: 'Default (ID: Low → High)' },
+  { value: 'id-desc', label: 'ID: High → Low' },
+  { value: 'title-asc', label: 'Title: A–Z' },
+  { value: 'title-desc', label: 'Title: Z–A' },
+  { value: 'difficulty-asc', label: 'Difficulty: Easy → Hard' },
+  { value: 'difficulty-desc', label: 'Difficulty: Hard → Easy' },
+  { value: 'status', label: 'Status: New → Solved' }
+];
+
+const PROBLEM_SORT_VALUES = new Set(PROBLEM_SORT_OPTIONS.map((option) => option.value));
+
+const DIFFICULTY_RANK = {
+  EASY: 0,
+  MEDIUM: 1,
+  HARD: 2
+};
+
+const STATUS_RANK = {
+  NEW: 0,
+  ATTEMPTED: 1,
+  SOLVED: 2
+};
+
 export const DEFAULT_CATALOG_FILTERS = {
   searchQuery: '',
   difficulty: 'ALL',
   topic: 'ALL',
   status: 'ALL',
+  sort: DEFAULT_PROBLEM_SORT,
   page: 1
 };
 
@@ -147,6 +174,68 @@ export function filterProblems(
   });
 }
 
+function compareNumericIds(a, b) {
+  const idA = Number(a?.id);
+  const idB = Number(b?.id);
+  const validA = Number.isFinite(idA) ? idA : Number.MAX_SAFE_INTEGER;
+  const validB = Number.isFinite(idB) ? idB : Number.MAX_SAFE_INTEGER;
+  return validA - validB;
+}
+
+/**
+ * Returns a new array of problems sorted according to the selected sort option.
+ * Uses numeric ID ascending as a deterministic tie-breaker.
+ */
+export function sortProblems(problems, sortBy = DEFAULT_PROBLEM_SORT, statusMap = null) {
+  if (!Array.isArray(problems)) return [];
+  const normalizedSort = PROBLEM_SORT_VALUES.has(sortBy) ? sortBy : DEFAULT_PROBLEM_SORT;
+
+  return [...problems].sort((a, b) => {
+    switch (normalizedSort) {
+      case 'id-desc':
+        return compareNumericIds(b, a);
+      case 'title-asc': {
+        const cmp = String(a?.title || '').localeCompare(String(b?.title || ''), undefined, {
+          sensitivity: 'base'
+        });
+        return cmp !== 0 ? cmp : compareNumericIds(a, b);
+      }
+      case 'title-desc': {
+        const cmp = String(b?.title || '').localeCompare(String(a?.title || ''), undefined, {
+          sensitivity: 'base'
+        });
+        return cmp !== 0 ? cmp : compareNumericIds(a, b);
+      }
+      case 'difficulty-asc': {
+        const rankA = DIFFICULTY_RANK[String(a?.difficulty || '').trim().toUpperCase()] ?? 3;
+        const rankB = DIFFICULTY_RANK[String(b?.difficulty || '').trim().toUpperCase()] ?? 3;
+        return rankA !== rankB ? rankA - rankB : compareNumericIds(a, b);
+      }
+      case 'difficulty-desc': {
+        const rankA = DIFFICULTY_RANK[String(a?.difficulty || '').trim().toUpperCase()] ?? 3;
+        const rankB = DIFFICULTY_RANK[String(b?.difficulty || '').trim().toUpperCase()] ?? 3;
+        if (rankA === 3 || rankB === 3) {
+          return rankA !== rankB ? rankA - rankB : compareNumericIds(a, b);
+        }
+        return rankA !== rankB ? rankB - rankA : compareNumericIds(a, b);
+      }
+      case 'status': {
+        if (!(statusMap instanceof Map)) {
+          return compareNumericIds(a, b);
+        }
+        const statusA = statusMap.get(Number(a?.id)) || 'NEW';
+        const statusB = statusMap.get(Number(b?.id)) || 'NEW';
+        const rankA = STATUS_RANK[statusA] ?? 0;
+        const rankB = STATUS_RANK[statusB] ?? 0;
+        return rankA !== rankB ? rankA - rankB : compareNumericIds(a, b);
+      }
+      case 'id-asc':
+      default:
+        return compareNumericIds(a, b);
+    }
+  });
+}
+
 /**
  * Parses catalog filter state from a URL search string (e.g. window.location.search).
  * Unknown or invalid values fall back safely to defaults.
@@ -168,10 +257,13 @@ export function parseCatalogQueryParams(searchString = '') {
   const rawStatus = String(params.get('status') || 'ALL').trim().toUpperCase();
   const status = PROBLEM_STATUSES.includes(rawStatus) ? rawStatus : 'ALL';
 
+  const rawSort = String(params.get('sort') || DEFAULT_PROBLEM_SORT).trim().toLowerCase();
+  const sort = PROBLEM_SORT_VALUES.has(rawSort) ? rawSort : DEFAULT_PROBLEM_SORT;
+
   const rawPage = Number(params.get('page'));
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
-  return { searchQuery, difficulty, topic, status, page };
+  return { searchQuery, difficulty, topic, status, sort, page };
 }
 
 /**
@@ -183,6 +275,7 @@ export function buildCatalogQueryString({
   difficulty = 'ALL',
   topic = 'ALL',
   status = 'ALL',
+  sort = DEFAULT_PROBLEM_SORT,
   page = 1
 } = {}) {
   const params = new URLSearchParams();
@@ -207,6 +300,11 @@ export function buildCatalogQueryString({
   const normalizedStatus = String(status || 'ALL').trim().toUpperCase();
   if (normalizedStatus !== 'ALL' && PROBLEM_STATUSES.includes(normalizedStatus)) {
     params.set('status', normalizedStatus);
+  }
+
+  const normalizedSort = String(sort || DEFAULT_PROBLEM_SORT).trim().toLowerCase();
+  if (normalizedSort !== DEFAULT_PROBLEM_SORT && PROBLEM_SORT_VALUES.has(normalizedSort)) {
+    params.set('sort', normalizedSort);
   }
 
   const numericPage = Number(page);
