@@ -17,6 +17,9 @@ import Roadmap from './pages/Roadmap';
 import Leaderboard from './pages/Leaderboard';
 import Notes from './pages/Notes';
 import Achievements from './pages/Achievements';
+import Contests from './pages/Contests';
+import ContestWorkspace from './components/ContestWorkspace';
+import AdminContests from './pages/AdminContests';
 import AdminProblems from './pages/AdminProblems';
 import Profile from './pages/Profile';
 import './App.css';
@@ -109,6 +112,26 @@ function getRouteFromPath() {
   if (path === '/leaderboard' || path === '/leaderboard/') return { view: 'leaderboard', problemId: null, workspace: false };
   if (path === '/notes' || path === '/notes/') return { view: 'notes', problemId: null, workspace: false };
   if (path === '/achievements' || path === '/achievements/') return { view: 'achievements', problemId: null, workspace: false };
+  const contestProblemMatch = path.match(/^\/contests\/([^/]+)\/problems\/([^/]+)\/?$/);
+  if (contestProblemMatch) {
+    return {
+      view: 'contest-workspace',
+      contestId: decodeURIComponent(contestProblemMatch[1]),
+      problemId: decodeURIComponent(contestProblemMatch[2]),
+      workspace: true
+    };
+  }
+  const contestDetailMatch = path.match(/^\/contests\/([^/]+)\/?$/);
+  if (contestDetailMatch) {
+    return {
+      view: 'contests',
+      contestId: decodeURIComponent(contestDetailMatch[1]),
+      problemId: null,
+      workspace: false
+    };
+  }
+  if (path === '/contests' || path === '/contests/') return { view: 'contests', contestId: null, problemId: null, workspace: false };
+  if (path === '/admin/contests' || path === '/admin/contests/') return { view: 'admin-contests', contestId: null, problemId: null, workspace: false };
   if (path === '/admin' || path === '/admin/') return { view: 'admin', problemId: null, workspace: false };
   if (path === '/profile' || path === '/profile/') return { view: 'profile', problemId: null, workspace: false };
   if (path === '/login') return { view: 'login', problemId: null, workspace: false };
@@ -130,6 +153,8 @@ function getPathForView(view, anchor = null) {
     leaderboard: '/leaderboard',
     notes: '/notes',
     achievements: '/achievements',
+    contests: '/contests',
+    'admin-contests': '/admin/contests',
     admin: '/admin'
   }[view] || '/';
   return view === 'home' && anchor ? `${basePath}#${encodeURIComponent(anchor)}` : basePath;
@@ -143,11 +168,13 @@ function getPathForView(view, anchor = null) {
 function AppContent() {
   const [initialRoute] = useState(getRouteFromPath);
   const [currentView, setCurrentView] = useState(initialRoute.view);
+  const [contestId, setContestId] = useState(initialRoute.contestId || null);
   const [problemId, setProblemId] = useState(initialRoute.problemId);
   const [isWorkspace, setIsWorkspace] = useState(initialRoute.workspace);
 
   const navigateTo = useCallback((view, anchor = null, replace = false) => {
     setCurrentView(view);
+    setContestId(null);
     setProblemId(null);
     setIsWorkspace(false);
     const path = getPathForView(view, anchor);
@@ -175,6 +202,7 @@ function AppContent() {
 
   const navigateToWorkspace = useCallback((id) => {
     setCurrentView('problems');
+    setContestId(null);
     setProblemId(String(id));
     setIsWorkspace(true);
     window.history.pushState(
@@ -185,10 +213,33 @@ function AppContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const navigateToContest = useCallback((cid) => {
+    setCurrentView('contests');
+    setContestId(String(cid));
+    setProblemId(null);
+    setIsWorkspace(false);
+    window.history.pushState({ view: 'contests', contestId: String(cid) }, '', `/contests/${encodeURIComponent(cid)}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const navigateToContestProblem = useCallback((cid, pid) => {
+    setCurrentView('contest-workspace');
+    setContestId(String(cid));
+    setProblemId(String(pid));
+    setIsWorkspace(true);
+    window.history.pushState(
+      { view: 'contest-workspace', contestId: String(cid), problemId: String(pid) },
+      '',
+      `/contests/${encodeURIComponent(cid)}/problems/${encodeURIComponent(pid)}`
+    );
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   useEffect(() => {
     const handlePopState = () => {
       const route = getRouteFromPath();
       setCurrentView(route.view);
+      setContestId(route.contestId || null);
       setProblemId(route.problemId);
       setIsWorkspace(route.workspace);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -249,6 +300,19 @@ function AppContent() {
             <AdminProblems
               onNavigateDashboard={() => navigateTo('dashboard')}
               onNavigateProblem={navigateToProblem}
+              onNavigateAdminContests={() => navigateTo('admin-contests')}
+            />
+          </AdminRoute>
+        )}
+
+        {currentView === 'admin-contests' && (
+          <AdminRoute
+            onRedirectLogin={() => navigateTo('login', null, true)}
+            onRedirectUnauthorized={() => navigateTo('dashboard', null, true)}
+          >
+            <AdminContests
+              onNavigateProblems={() => navigateTo('admin')}
+              onNavigateDashboard={() => navigateTo('dashboard')}
             />
           </AdminRoute>
         )}
@@ -355,6 +419,37 @@ function AppContent() {
             <Achievements
               onNavigateDashboard={() => navigateTo('dashboard')}
               onNavigateProblems={() => navigateTo('problems')}
+            />
+          </StudentRoute>
+        )}
+
+        {currentView === 'contests' && (
+          <StudentRoute
+            onRedirectLogin={() => navigateTo('login', null, true)}
+            onRedirectAdmin={() => navigateTo('admin-contests', null, true)}
+          >
+            <Contests
+              contestId={contestId}
+              onNavigateContest={navigateToContest}
+              onNavigateContests={() => navigateTo('contests')}
+              onNavigateProblem={navigateToContestProblem}
+              onNavigateDashboard={() => navigateTo('dashboard')}
+            />
+          </StudentRoute>
+        )}
+
+        {currentView === 'contest-workspace' && (
+          <StudentRoute
+            onRedirectLogin={() => navigateTo('login', null, true)}
+            onRedirectAdmin={() => navigateTo('admin-contests', null, true)}
+          >
+            <ContestWorkspace
+              contestId={contestId}
+              problemId={problemId}
+              onNavigateContest={navigateToContest}
+              onNavigateContests={() => navigateTo('contests')}
+              onNavigateProblem={navigateToContestProblem}
+              onNavigateDashboard={() => navigateTo('dashboard')}
             />
           </StudentRoute>
         )}

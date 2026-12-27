@@ -11,7 +11,17 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface SubmissionRepository extends JpaRepository<Submission, Long> {
 
-    List<Submission> findAllByUserIdOrderBySubmittedAtDescIdDesc(Long userId);
+    /**
+     * Retrieves a student's ordinary practice submission history, newest first.
+     * Excludes contest submissions linked in contest_submissions so contests remain isolated.
+     */
+    @Query("""
+            SELECT s FROM Submission s
+            WHERE s.userId = :userId
+              AND NOT EXISTS (SELECT 1 FROM ContestSubmission cs WHERE cs.submissionId = s.id)
+            ORDER BY s.submittedAt DESC, s.id DESC
+            """)
+    List<Submission> findAllByUserIdOrderBySubmittedAtDescIdDesc(@Param("userId") Long userId);
 
     List<Submission> findAllByProblemIdOrderBySubmittedAtDescIdDesc(Long problemId);
 
@@ -20,55 +30,108 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     long countByProblemId(Long problemId);
 
     /**
-     * Counts total submissions made by a student.
+     * Counts total ordinary practice submissions made by a student.
+     * Excludes contest submissions linked in contest_submissions.
      */
-    long countByUserId(Long userId);
+    @Query("""
+            SELECT COUNT(s) FROM Submission s
+            WHERE s.userId = :userId
+              AND NOT EXISTS (SELECT 1 FROM ContestSubmission cs WHERE cs.submissionId = s.id)
+            """)
+    long countByUserId(@Param("userId") Long userId);
 
     /**
-     * Counts submissions by user ID and specific verdict status (e.g. 'ACCEPTED', 'WRONG_ANSWER').
+     * Counts ordinary practice submissions by user ID and verdict status.
+     * Excludes contest submissions linked in contest_submissions.
      */
-    long countByUserIdAndStatus(Long userId, String status);
+    @Query("""
+            SELECT COUNT(s) FROM Submission s
+            WHERE s.userId = :userId
+              AND s.status = :status
+              AND NOT EXISTS (SELECT 1 FROM ContestSubmission cs WHERE cs.submissionId = s.id)
+            """)
+    long countByUserIdAndStatus(@Param("userId") Long userId, @Param("status") String status);
 
     /**
-     * Counts distinct problems successfully solved (verdict 'ACCEPTED') by a student.
+     * Counts distinct problems solved (verdict 'ACCEPTED') in ordinary practice by a student.
+     * Excludes contest submissions linked in contest_submissions.
      */
-    @Query("SELECT COUNT(DISTINCT s.problemId) FROM Submission s WHERE s.userId = :userId AND s.status = 'ACCEPTED'")
+    @Query("""
+            SELECT COUNT(DISTINCT s.problemId) FROM Submission s
+            WHERE s.userId = :userId
+              AND s.status = 'ACCEPTED'
+              AND NOT EXISTS (SELECT 1 FROM ContestSubmission cs WHERE cs.submissionId = s.id)
+            """)
     long countDistinctSolvedProblemIdsByUserId(@Param("userId") Long userId);
 
     /**
-     * Retrieves the distinct problem IDs successfully solved by a student.
+     * Retrieves distinct problem IDs solved in ordinary practice by a student.
+     * Excludes contest submissions linked in contest_submissions.
      */
-    @Query("SELECT DISTINCT s.problemId FROM Submission s WHERE s.userId = :userId AND s.status = 'ACCEPTED'")
+    @Query("""
+            SELECT DISTINCT s.problemId FROM Submission s
+            WHERE s.userId = :userId
+              AND s.status = 'ACCEPTED'
+              AND NOT EXISTS (SELECT 1 FROM ContestSubmission cs WHERE cs.submissionId = s.id)
+            """)
     List<Long> findDistinctSolvedProblemIdsByUserId(@Param("userId") Long userId);
 
     /**
-     * Counts completed submissions that failed with error statuses
+     * Counts completed ordinary practice submissions that failed with error statuses
      * (excluding ACCEPTED, WRONG_ANSWER, and in-flight statuses PENDING, RUNNING).
+     * Excludes contest submissions linked in contest_submissions.
      */
-    @Query("SELECT COUNT(s) FROM Submission s WHERE s.userId = :userId AND s.status NOT IN ('ACCEPTED', 'WRONG_ANSWER', 'PENDING', 'RUNNING')")
+    @Query("""
+            SELECT COUNT(s) FROM Submission s
+            WHERE s.userId = :userId
+              AND s.status NOT IN ('ACCEPTED', 'WRONG_ANSWER', 'PENDING', 'RUNNING')
+              AND NOT EXISTS (SELECT 1 FROM ContestSubmission cs WHERE cs.submissionId = s.id)
+            """)
     long countOtherErrorsByUserId(@Param("userId") Long userId);
 
     /**
-     * Retrieves top 5 most recent submissions for a student.
+     * Retrieves top 5 most recent ordinary practice submissions for a student.
+     * Excludes contest submissions linked in contest_submissions.
      */
-    List<Submission> findTop5ByUserIdOrderBySubmittedAtDescIdDesc(Long userId);
+    @Query(
+            value = """
+                    SELECT s.*
+                    FROM submissions s
+                    WHERE s.user_id = :userId
+                      AND NOT EXISTS (SELECT 1 FROM contest_submissions cs WHERE cs.submission_id = s.id)
+                    ORDER BY s.submitted_at DESC, s.id DESC
+                    LIMIT 5
+                    """,
+            nativeQuery = true
+    )
+    List<Submission> findTop5ByUserIdOrderBySubmittedAtDescIdDesc(@Param("userId") Long userId);
 
     /**
-     * Retrieves submission timestamps for streak calculation.
+     * Retrieves ordinary practice submission timestamps for dashboard streak calculation.
+     * Excludes contest submissions linked in contest_submissions.
      */
-    @Query("SELECT s.submittedAt FROM Submission s WHERE s.userId = :userId ORDER BY s.submittedAt DESC")
+    @Query("""
+            SELECT s.submittedAt FROM Submission s
+            WHERE s.userId = :userId
+              AND NOT EXISTS (SELECT 1 FROM ContestSubmission cs WHERE cs.submissionId = s.id)
+            ORDER BY s.submittedAt DESC
+            """)
     List<LocalDateTime> findSubmissionDatesByUserId(@Param("userId") Long userId);
 
     /**
-     * Retrieves lightweight (problemId, status) pairs for a student without loading sourceCode LOBs.
-     * Used for topic-wise performance analytics.
+     * Retrieves lightweight (problemId, status) pairs for ordinary practice topic analytics.
+     * Excludes contest submissions linked in contest_submissions and never loads sourceCode LOBs.
      */
-    @Query("SELECT s.problemId, s.status FROM Submission s WHERE s.userId = :userId")
+    @Query("""
+            SELECT s.problemId, s.status FROM Submission s
+            WHERE s.userId = :userId
+              AND NOT EXISTS (SELECT 1 FROM ContestSubmission cs WHERE cs.submissionId = s.id)
+            """)
     List<Object[]> findProblemIdAndStatusByUserId(@Param("userId") Long userId);
 
     /**
-     * Aggregates daily completed submission counts for a student within [startInclusive, endExclusive).
-     * Excludes transient PENDING/RUNNING statuses so only genuine attempts count as activity.
+     * Aggregates daily completed ordinary practice submission counts within [startInclusive, endExclusive).
+     * Excludes transient PENDING/RUNNING statuses and contest submissions linked in contest_submissions.
      * Returns Object[] rows of [java.sql.Date activityDate, Number totalSubmissions, Number acceptedSubmissions].
      */
     @Query(
@@ -81,6 +144,7 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
                       AND s.submitted_at >= :startInclusive
                       AND s.submitted_at < :endExclusive
                       AND s.status NOT IN ('PENDING', 'RUNNING')
+                      AND NOT EXISTS (SELECT 1 FROM contest_submissions cs WHERE cs.submission_id = s.id)
                     GROUP BY DATE(s.submitted_at)
                     ORDER BY activity_date ASC
                     """,
@@ -93,8 +157,8 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     );
 
     /**
-     * Retrieves distinct calendar dates with completed submissions for a student, ordered ascending.
-     * Used for accurate cross-year current/longest streak and last-activity calculations.
+     * Retrieves distinct calendar dates with completed ordinary practice submissions, ordered ascending.
+     * Excludes contest submissions linked in contest_submissions.
      */
     @Query(
             value = """
@@ -102,6 +166,7 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
                     FROM submissions s
                     WHERE s.user_id = :userId
                       AND s.status NOT IN ('PENDING', 'RUNNING')
+                      AND NOT EXISTS (SELECT 1 FROM contest_submissions cs WHERE cs.submission_id = s.id)
                     ORDER BY activity_date ASC
                     """,
             nativeQuery = true
@@ -109,8 +174,8 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Object> findDistinctCompletedActivityDatesByUserId(@Param("userId") Long userId);
 
     /**
-     * Aggregates per-student distinct ACCEPTED solved counts broken down by difficulty
-     * in a single query (excludes non-STUDENT roles and never loads emails, passwords, or sourceCode).
+     * Aggregates per-student distinct ACCEPTED practice solved counts broken down by difficulty
+     * in a single query (excludes non-STUDENT roles, contest submissions, emails, passwords, and sourceCode).
      * Duplicate ACCEPTED submissions for the same problem are collapsed using MIN(submitted_at)
      * so re-submissions never inflate counts or alter tie-break achievement timestamps.
      *
@@ -138,6 +203,7 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
                         FROM submissions s
                         JOIN problems p ON p.id = s.problem_id
                         WHERE s.status = 'ACCEPTED'
+                          AND NOT EXISTS (SELECT 1 FROM contest_submissions cs WHERE cs.submission_id = s.id)
                         GROUP BY s.user_id, s.problem_id, p.difficulty
                     ) solved ON solved.user_id = u.id
                     WHERE UPPER(u.role) = 'STUDENT'
@@ -148,9 +214,9 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Object[]> aggregateStudentLeaderboardRows();
 
     /**
-     * Retrieves each distinct problem successfully solved (verdict 'ACCEPTED') by a student
+     * Retrieves each distinct problem successfully solved (verdict 'ACCEPTED') in ordinary practice
      * along with its earliest ACCEPTED submission timestamp, ordered chronologically ascending.
-     * Excludes non-ACCEPTED and in-flight submissions and never loads sourceCode LOBs.
+     * Excludes non-ACCEPTED, in-flight, and contest submissions; never loads sourceCode LOBs.
      *
      * Row columns: [0] problem_id, [1] first_accepted_at
      */
@@ -160,6 +226,7 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
                     FROM submissions s
                     WHERE s.user_id = :userId
                       AND s.status = 'ACCEPTED'
+                      AND NOT EXISTS (SELECT 1 FROM contest_submissions cs WHERE cs.submission_id = s.id)
                     GROUP BY s.problem_id
                     ORDER BY first_accepted_at ASC, s.problem_id ASC
                     """,

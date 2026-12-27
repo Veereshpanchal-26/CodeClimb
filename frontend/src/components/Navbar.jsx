@@ -74,6 +74,26 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
                   Admin
                 </button>
               )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  className={`btn btn-ghost btn-sm ${currentView === 'admin-contests' ? 'btn-active-auth' : ''}`}
+                  onClick={() => onAuthClick('admin-contests')}
+                  title="Manage Coding Contests"
+                >
+                  Contests
+                </button>
+              )}
+              {!isAdmin && (
+                <button
+                  type="button"
+                  className={`btn btn-ghost btn-sm ${currentView === 'contests' || currentView === 'contest-workspace' ? 'btn-active-auth' : ''}`}
+                  onClick={() => onAuthClick('contests')}
+                  title="Coding Contests"
+                >
+                  Contests
+                </button>
+              )}
               {!isAdmin && (
                 <button
                   type="button"
@@ -199,6 +219,24 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
                     onClick={() => { setMobileMenuOpen(false); onAuthClick('profile'); }}
                   >
                     Profile
+                  </button>
+                )}
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className={`btn btn-secondary btn-full ${currentView === 'admin-contests' ? 'btn-active-auth' : ''}`}
+                    onClick={() => { setMobileMenuOpen(false); onAuthClick('admin-contests'); }}
+                  >
+                    🏆 Manage Contests
+                  </button>
+                )}
+                {!isAdmin && (
+                  <button
+                    type="button"
+                    className={`btn btn-secondary btn-full ${currentView === 'contests' || currentView === 'contest-workspace' ? 'btn-active-auth' : ''}`}
+                    onClick={() => { setMobileMenuOpen(false); onAuthClick('contests'); }}
+                  >
+                    Contests
                   </button>
                 )}
                 {!isAdmin && (

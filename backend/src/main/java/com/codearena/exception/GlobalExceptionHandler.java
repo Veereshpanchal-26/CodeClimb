@@ -154,6 +154,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
     }
 
+    @ExceptionHandler(ContestNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleContestNotFoundException(
+            ContestNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+    }
+
     @ExceptionHandler(SubmissionNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleSubmissionNotFoundException(
             SubmissionNotFoundException ex,

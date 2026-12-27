@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -90,6 +91,28 @@ public class SubmissionService {
     }
 
     public SubmissionResponse submit(SubmissionRequest request, String authenticatedUsername) {
+        return submitInternal(request, authenticatedUsername, null);
+    }
+
+    /**
+     * Executes and persists a submission while invoking {@code onSubmissionCreated}
+     * immediately after the initial PENDING row is saved (before hosted execution starts).
+     * Used by ContestService to link contest_submissions atomically ahead of evaluation
+     * so an in-flight contest submission never leaks into practice statistics.
+     */
+    SubmissionResponse submitForContest(
+            SubmissionRequest request,
+            String authenticatedUsername,
+            Consumer<Submission> onSubmissionCreated
+    ) {
+        return submitInternal(request, authenticatedUsername, onSubmissionCreated);
+    }
+
+    private SubmissionResponse submitInternal(
+            SubmissionRequest request,
+            String authenticatedUsername,
+            Consumer<Submission> onSubmissionCreated
+    ) {
         validateRequest(request, authenticatedUsername);
 
         User user = userRepository.findByUsernameIgnoreCase(authenticatedUsername.trim())
@@ -118,6 +141,10 @@ public class SubmissionService {
         submission.setExecutionTimeMs(0L);
         submission.setMemoryKb(null);
         submission = submissionRepository.save(submission);
+
+        if (onSubmissionCreated != null) {
+            onSubmissionCreated.accept(submission);
+        }
 
         submission.setStatus("RUNNING");
         submission = submissionRepository.save(submission);

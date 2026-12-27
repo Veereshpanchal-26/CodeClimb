@@ -100,7 +100,8 @@ function CodingWorkspace({
   onNavigateWorkspace,
   onNavigateProblems,
   onNavigateDashboard,
-  onNavigateSubmissionHistory
+  onNavigateSubmissionHistory,
+  onSubmitOverride = null
 }) {
   const { authFetch, user, sessionKey, isAdmin } = useAuth();
   const {
@@ -657,14 +658,20 @@ function CodingWorkspace({
     setMobilePane('output');
 
     try {
-      const response = await authFetch('/api/submissions', {
-        method: 'POST',
-        body: JSON.stringify({
-          problemId: numericProblemId,
-          language,
-          sourceCode: code
-        })
-      });
+      const response = onSubmitOverride
+        ? await onSubmitOverride({
+            problemId: numericProblemId,
+            language,
+            sourceCode: code
+          })
+        : await authFetch('/api/submissions', {
+            method: 'POST',
+            body: JSON.stringify({
+              problemId: numericProblemId,
+              language,
+              sourceCode: code
+            })
+          });
       if (!response || typeof response !== 'object' || !('status' in response)) {
         throw new Error('The submission service returned an unexpected response.');
       }

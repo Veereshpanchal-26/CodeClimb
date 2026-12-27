@@ -116,7 +116,7 @@ function validateProblemForm(data) {
   return errors;
 }
 
-export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }) {
+export default function AdminProblems({ onNavigateDashboard, onNavigateProblem, onNavigateAdminContests }) {
   const { authFetch } = useAuth();
 
   // Problem list state
@@ -485,6 +485,16 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
             </p>
           </div>
           <div className="admin-header-actions">
+            {onNavigateAdminContests && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onNavigateAdminContests}
+                title="Manage Coding Contests"
+              >
+                🏆 Contests
+              </button>
+            )}
             {onNavigateDashboard && (
               <button
                 type="button"

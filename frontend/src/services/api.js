@@ -414,6 +414,95 @@ export function getStudentAchievementsProgress(authFetch) {
   return authFetch('/api/student/achievements/progress', { method: 'GET' });
 }
 
+/* ==========================================================================
+   CODING CONTESTS — ADMIN & STUDENT API
+   ========================================================================== */
+
+export function getAdminContests(authFetch) {
+  return authFetch('/api/admin/contests', { method: 'GET' });
+}
+
+export function getAdminContestById(authFetch, contestId) {
+  return authFetch(`/api/admin/contests/${encodeURIComponent(contestId)}`, { method: 'GET' });
+}
+
+export function createAdminContest(authFetch, payload) {
+  return authFetch('/api/admin/contests', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateAdminContest(authFetch, contestId, payload) {
+  return authFetch(`/api/admin/contests/${encodeURIComponent(contestId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+export function publishAdminContest(authFetch, contestId) {
+  return authFetch(`/api/admin/contests/${encodeURIComponent(contestId)}/publish`, {
+    method: 'POST'
+  });
+}
+
+export function cancelAdminContest(authFetch, contestId) {
+  return authFetch(`/api/admin/contests/${encodeURIComponent(contestId)}/cancel`, {
+    method: 'POST'
+  });
+}
+
+export function getAdminContestRegistrations(authFetch, contestId) {
+  return authFetch(`/api/admin/contests/${encodeURIComponent(contestId)}/registrations`, {
+    method: 'GET'
+  });
+}
+
+export function getAdminContestLeaderboard(authFetch, contestId) {
+  return authFetch(`/api/admin/contests/${encodeURIComponent(contestId)}/leaderboard`, {
+    method: 'GET'
+  });
+}
+
+export function getStudentContests(authFetch) {
+  return authFetch('/api/student/contests', { method: 'GET' });
+}
+
+export function getStudentContestById(authFetch, contestId) {
+  return authFetch(`/api/student/contests/${encodeURIComponent(contestId)}`, { method: 'GET' });
+}
+
+export function registerStudentContest(authFetch, contestId) {
+  return authFetch(`/api/student/contests/${encodeURIComponent(contestId)}/register`, {
+    method: 'POST'
+  });
+}
+
+export function unregisterStudentContest(authFetch, contestId) {
+  return authFetch(`/api/student/contests/${encodeURIComponent(contestId)}/register`, {
+    method: 'DELETE'
+  });
+}
+
+export function submitContestSolution(authFetch, contestId, payload) {
+  return authFetch(`/api/student/contests/${encodeURIComponent(contestId)}/submit`, {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getMyContestSubmissions(authFetch, contestId) {
+  return authFetch(`/api/student/contests/${encodeURIComponent(contestId)}/submissions`, {
+    method: 'GET'
+  });
+}
+
+export function getStudentContestLeaderboard(authFetch, contestId) {
+  return authFetch(`/api/student/contests/${encodeURIComponent(contestId)}/leaderboard`, {
+    method: 'GET'
+  });
+}
+
 /**
  * Retrieves the authenticated student's private note for a specific problem (null on HTTP 204).
  * Endpoint: GET /api/student/notes/{problemId}
