@@ -107,6 +107,16 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
               {!isAdmin && (
                 <button
                   type="button"
+                  className={`btn btn-ghost btn-sm ${currentView === 'achievements' ? 'btn-active-auth' : ''}`}
+                  onClick={() => onAuthClick('achievements')}
+                  title="Achievements and Badges"
+                >
+                  Badges
+                </button>
+              )}
+              {!isAdmin && (
+                <button
+                  type="button"
                   className={`btn btn-ghost btn-sm ${currentView === 'bookmarks' ? 'btn-active-auth' : ''}`}
                   onClick={() => onAuthClick('bookmarks')}
                   title="View Saved Problems"
@@ -216,6 +226,15 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
                     onClick={() => { setMobileMenuOpen(false); onAuthClick('notes'); }}
                   >
                     Notes
+                  </button>
+                )}
+                {!isAdmin && (
+                  <button
+                    type="button"
+                    className={`btn btn-secondary btn-full ${currentView === 'achievements' ? 'btn-active-auth' : ''}`}
+                    onClick={() => { setMobileMenuOpen(false); onAuthClick('achievements'); }}
+                  >
+                    Badges
                   </button>
                 )}
                 {!isAdmin && (

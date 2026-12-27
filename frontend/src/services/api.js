@@ -391,6 +391,30 @@ export function getStudentNotes(authFetch) {
 }
 
 /**
+ * Retrieves all achievements, earned/locked lists, and summary counts for the authenticated student.
+ * Endpoint: GET /api/student/achievements
+ */
+export function getStudentAchievements(authFetch) {
+  return authFetch('/api/student/achievements', { method: 'GET' });
+}
+
+/**
+ * Retrieves only the lightweight achievement summary counts for the authenticated student.
+ * Endpoint: GET /api/student/achievements/summary
+ */
+export function getStudentAchievementsSummary(authFetch) {
+  return authFetch('/api/student/achievements/summary', { method: 'GET' });
+}
+
+/**
+ * Retrieves achievement progress entries for the authenticated student.
+ * Endpoint: GET /api/student/achievements/progress
+ */
+export function getStudentAchievementsProgress(authFetch) {
+  return authFetch('/api/student/achievements/progress', { method: 'GET' });
+}
+
+/**
  * Retrieves the authenticated student's private note for a specific problem (null on HTTP 204).
  * Endpoint: GET /api/student/notes/{problemId}
  */

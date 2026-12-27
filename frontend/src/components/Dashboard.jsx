@@ -6,6 +6,7 @@ import { formatMemoryUsage, formatVerdict } from '../utils/submissionDisplay';
 import SubmissionHistory from './SubmissionHistory';
 import TopicPerformanceSection from './TopicPerformanceSection';
 import ActivityCalendarSection from './ActivityCalendarSection';
+import AchievementSummaryCard from './AchievementSummaryCard';
 
 /**
  * CodeClimb Student Dashboard
@@ -25,7 +26,7 @@ import ActivityCalendarSection from './ActivityCalendarSection';
  * @param {() => void} [props.onNavigateLogin] - Callback to navigate to login view.
  * @param {() => void} [props.onNavigateProblems] - Callback to navigate to problems catalog.
  */
-function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavigateProfile, onNavigateWorkspace }) {
+function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavigateProfile, onNavigateWorkspace, onNavigateAchievements }) {
   const { user: authUser, token, sessionKey, logout, setUser, authFetch } = useAuth();
 
   // State management
@@ -593,6 +594,16 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
           authFetch={authFetch}
           sessionKey={sessionKey}
           refreshSignal={activityRefreshSignal}
+        />
+
+        {/* ==================================================================
+            2D. ACHIEVEMENTS & BADGES SUMMARY
+            ================================================================== */}
+        <AchievementSummaryCard
+          authFetch={authFetch}
+          sessionKey={sessionKey}
+          refreshSignal={activityRefreshSignal}
+          onViewAchievements={onNavigateAchievements}
         />
 
         {/* ==================================================================

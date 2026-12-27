@@ -16,6 +16,7 @@ import BookmarkedProblems from './components/BookmarkedProblems';
 import Roadmap from './pages/Roadmap';
 import Leaderboard from './pages/Leaderboard';
 import Notes from './pages/Notes';
+import Achievements from './pages/Achievements';
 import AdminProblems from './pages/AdminProblems';
 import Profile from './pages/Profile';
 import './App.css';
@@ -107,6 +108,7 @@ function getRouteFromPath() {
   if (path === '/roadmap' || path === '/roadmap/') return { view: 'roadmap', problemId: null, workspace: false };
   if (path === '/leaderboard' || path === '/leaderboard/') return { view: 'leaderboard', problemId: null, workspace: false };
   if (path === '/notes' || path === '/notes/') return { view: 'notes', problemId: null, workspace: false };
+  if (path === '/achievements' || path === '/achievements/') return { view: 'achievements', problemId: null, workspace: false };
   if (path === '/admin' || path === '/admin/') return { view: 'admin', problemId: null, workspace: false };
   if (path === '/profile' || path === '/profile/') return { view: 'profile', problemId: null, workspace: false };
   if (path === '/login') return { view: 'login', problemId: null, workspace: false };
@@ -127,6 +129,7 @@ function getPathForView(view, anchor = null) {
     roadmap: '/roadmap',
     leaderboard: '/leaderboard',
     notes: '/notes',
+    achievements: '/achievements',
     admin: '/admin'
   }[view] || '/';
   return view === 'home' && anchor ? `${basePath}#${encodeURIComponent(anchor)}` : basePath;
@@ -258,6 +261,7 @@ function AppContent() {
               onNavigateProblems={() => navigateTo('problems')}
               onNavigateProfile={() => navigateTo('profile')}
               onNavigateWorkspace={navigateToWorkspace}
+              onNavigateAchievements={() => navigateTo('achievements')}
             />
           </ProtectedView>
         )}
@@ -339,6 +343,18 @@ function AppContent() {
               onNavigateWorkspace={navigateToWorkspace}
               onNavigateProblems={() => navigateTo('problems')}
               onNavigateDashboard={() => navigateTo('dashboard')}
+            />
+          </StudentRoute>
+        )}
+
+        {currentView === 'achievements' && (
+          <StudentRoute
+            onRedirectLogin={() => navigateTo('login', null, true)}
+            onRedirectAdmin={() => navigateTo('admin', null, true)}
+          >
+            <Achievements
+              onNavigateDashboard={() => navigateTo('dashboard')}
+              onNavigateProblems={() => navigateTo('problems')}
             />
           </StudentRoute>
         )}

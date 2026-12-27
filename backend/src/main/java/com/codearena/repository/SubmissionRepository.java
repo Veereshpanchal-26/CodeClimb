@@ -146,4 +146,24 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
             nativeQuery = true
     )
     List<Object[]> aggregateStudentLeaderboardRows();
+
+    /**
+     * Retrieves each distinct problem successfully solved (verdict 'ACCEPTED') by a student
+     * along with its earliest ACCEPTED submission timestamp, ordered chronologically ascending.
+     * Excludes non-ACCEPTED and in-flight submissions and never loads sourceCode LOBs.
+     *
+     * Row columns: [0] problem_id, [1] first_accepted_at
+     */
+    @Query(
+            value = """
+                    SELECT s.problem_id, MIN(s.submitted_at) AS first_accepted_at
+                    FROM submissions s
+                    WHERE s.user_id = :userId
+                      AND s.status = 'ACCEPTED'
+                    GROUP BY s.problem_id
+                    ORDER BY first_accepted_at ASC, s.problem_id ASC
+                    """,
+            nativeQuery = true
+    )
+    List<Object[]> findFirstAcceptedSubmissionByProblemForUser(@Param("userId") Long userId);
 }
