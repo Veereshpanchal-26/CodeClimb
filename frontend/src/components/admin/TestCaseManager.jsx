@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { validateTestCaseForm } from '../../utils/testCaseValidation';
 import {
   getAdminTestCases,
   createAdminTestCase,
@@ -139,25 +140,8 @@ export default function TestCaseManager({ problem, onClose, onFeedback }) {
     setDeleteError('');
   };
 
-  // Form input validation
-  const validateForm = () => {
-    const errors = {};
-    if (!formData.inputData || !formData.inputData.trim()) {
-      errors.inputData = 'Input data is required.';
-    }
-    if (!formData.expectedOutput || !formData.expectedOutput.trim()) {
-      errors.expectedOutput = 'Expected output is required.';
-    }
-    if (formData.sortOrder === '' || formData.sortOrder === null || formData.sortOrder === undefined) {
-      errors.sortOrder = 'Sort order is required.';
-    } else {
-      const order = Number(formData.sortOrder);
-      if (!Number.isInteger(order) || order < 0) {
-        errors.sortOrder = 'Sort order must be a non-negative integer (>= 0).';
-      }
-    }
-    return errors;
-  };
+  // Form input validation (allows empty string "" for no-input problems)
+  const validateForm = () => validateTestCaseForm(formData);
 
   // Handle Form Submission (Add or Edit)
   const handleFormSubmit = async (e) => {
@@ -173,7 +157,7 @@ export default function TestCaseManager({ problem, onClose, onFeedback }) {
     setIsSubmitting(true);
 
     const payload = {
-      inputData: formData.inputData,
+      inputData: formData.inputData ?? '',
       expectedOutput: formData.expectedOutput,
       hidden: Boolean(formData.hidden),
       sortOrder: Number(formData.sortOrder)
@@ -396,7 +380,7 @@ export default function TestCaseManager({ problem, onClose, onFeedback }) {
                       </td>
                       <td className="cell-code">
                         <div className="testcase-snippet-container">
-                          <pre className="testcase-code-snippet font-mono">{tc.inputData}</pre>
+                          <pre className="testcase-code-snippet font-mono">{tc.inputData || '(empty)'}</pre>
                           <button
                             type="button"
                             className="testcase-inspect-link"
@@ -581,27 +565,26 @@ export default function TestCaseManager({ problem, onClose, onFeedback }) {
               <div className="form-group">
                 <div className="form-label-row">
                   <label htmlFor="testcase-input-data" className="form-label">
-                    Input Data (stdin) <span className="required-star">*</span>
+                    Input Data (stdin)
                   </label>
-                  <span className="form-badge-hint">Preserves newlines & whitespace</span>
+                  <span className="form-badge-hint">Optional · Preserves newlines &amp; whitespace</span>
                 </div>
                 <textarea
                   id="testcase-input-data"
                   className={`form-input form-textarea font-mono ${formErrors.inputData ? 'input-error' : ''}`}
                   rows={5}
-                  placeholder={"e.g. 5\n10 20 30 40 50"}
+                  placeholder={"e.g. 5\n10 20 30 40 50 (leave empty for no-input problems)"}
                   value={formData.inputData}
                   disabled={isSubmitting}
                   onChange={(e) => setFormData((prev) => ({ ...prev, inputData: e.target.value }))}
-                  required
                 />
                 <div className="form-helper-row">
                   {formErrors.inputData ? (
                     <span className="form-field-error">{formErrors.inputData}</span>
                   ) : (
-                    <span className="form-field-hint">Exact stdin string passed to the running student code.</span>
+                    <span className="form-field-hint">Exact stdin passed to student code. Leave empty for problems like Hello World.</span>
                   )}
-                  <span className="char-count">{formData.inputData.length} chars</span>
+                  <span className="char-count">{(formData.inputData ?? '').length} chars</span>
                 </div>
               </div>
 

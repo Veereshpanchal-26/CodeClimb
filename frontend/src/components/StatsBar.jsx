@@ -8,10 +8,10 @@
  */
 function StatsBar() {
   const stats = [
-    { value: '500+', label: 'Programming Challenges' },
-    { value: '15+', label: 'Learning Tracks' },
-    { value: '10,000+', label: 'Active Developers' },
-    { value: '< 50ms', label: 'Average Execution Latency' }
+    { value: '5 Languages', label: 'Java, Python, C, C++ & JavaScript' },
+    { value: 'Automated', label: 'Visible & Hidden Test-Case Grading' },
+    { value: 'Sandboxed', label: 'Hosted Code Execution Engine' },
+    { value: 'JWT + BCrypt', label: 'Role-Based Secure Access' }
   ];
 
   return (

@@ -31,8 +31,9 @@ function Login({ onNavigateHome, onNavigateRegister, onLoginSuccess }) {
   // Client-side validation errors
   const [errors, setErrors] = useState({});
 
-  // Password visibility toggle
+  // Password visibility toggle & inline reset note
   const [showPassword, setShowPassword] = useState(false);
+  const [showResetNotice, setShowResetNotice] = useState(false);
 
   // Async API states
   const [isLoading, setIsLoading] = useState(false);
@@ -152,7 +153,7 @@ function Login({ onNavigateHome, onNavigateRegister, onLoginSuccess }) {
           </div>
           <h2 className="auth-title">Welcome Back, Coder</h2>
           <p className="auth-subtitle">
-            Sign in to access your coding challenges, track progress, and enter the arena.
+            Sign in to access your coding challenges, review submissions, and track your progress.
           </p>
         </div>
 
@@ -234,12 +235,32 @@ function Login({ onNavigateHome, onNavigateRegister, onLoginSuccess }) {
                 <button 
                   type="button" 
                   className="forgot-password-link"
-                  onClick={() => alert("Password reset functionality will be enabled in a future stage.")}
+                  onClick={() => setShowResetNotice((prev) => !prev)}
+                  aria-expanded={showResetNotice}
+                  aria-controls="forgot-password-notice"
                   tabIndex={-1}
                 >
                   Forgot password?
                 </button>
               </div>
+              {showResetNotice && (
+                <p
+                  id="forgot-password-notice"
+                  role="status"
+                  style={{
+                    margin: '0 0 0.5rem 0',
+                    padding: '0.6rem 0.75rem',
+                    fontSize: '0.82rem',
+                    lineHeight: 1.45,
+                    color: '#c7cbe0',
+                    backgroundColor: '#202331',
+                    border: '1px solid #282C3B',
+                    borderRadius: '8px'
+                  }}
+                >
+                  Self-service password reset is not available yet. Signed-in students can change their password from Profile.
+                </p>
+              )}
               <div className="input-with-action">
                 <input
                   type={showPassword ? 'text' : 'password'}

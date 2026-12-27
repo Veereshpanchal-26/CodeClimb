@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useProfilePhoto } from '../hooks/useProfilePhoto';
 import { getStudentDashboardStats } from '../services/api';
+import { formatMemoryUsage, formatVerdict } from '../utils/submissionDisplay';
 import SubmissionHistory from './SubmissionHistory';
+import TopicPerformanceSection from './TopicPerformanceSection';
 
 /**
  * CodeClimb Student Dashboard
@@ -22,7 +24,7 @@ import SubmissionHistory from './SubmissionHistory';
  * @param {() => void} [props.onNavigateLogin] - Callback to navigate to login view.
  * @param {() => void} [props.onNavigateProblems] - Callback to navigate to problems catalog.
  */
-function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavigateProfile }) {
+function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavigateProfile, onNavigateWorkspace }) {
   const { user: authUser, token, logout, setUser, authFetch } = useAuth();
 
   // State management
@@ -188,20 +190,6 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
     }
   };
 
-  const formatVerdict = (status) => {
-    const labels = {
-      ACCEPTED: 'Accepted',
-      WRONG_ANSWER: 'Wrong Answer',
-      COMPILATION_ERROR: 'Compilation Error',
-      RUNTIME_ERROR: 'Runtime Error',
-      TIME_LIMIT_EXCEEDED: 'Time Limit Exceeded',
-      MEMORY_LIMIT_EXCEEDED: 'Memory Limit Exceeded',
-      PENDING: 'Pending',
-      RUNNING: 'Running'
-    };
-    return labels[status] || String(status || 'Unknown').replace(/_/g, ' ');
-  };
-
   const getVerdictBadgeClass = (status) => {
     switch (status) {
       case 'ACCEPTED':
@@ -224,6 +212,14 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
       onNavigateProblems();
     } else if (onNavigateHome) {
       onNavigateHome('problems');
+    }
+  };
+
+  // Smooth scroll to the Submission History section on this page
+  const handleScrollToHistory = () => {
+    const el = document.getElementById('submission-history');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
@@ -576,6 +572,18 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
         </div>
 
         {/* ==================================================================
+            2B. TOPIC-WISE PERFORMANCE ANALYTICS
+            ================================================================== */}
+        <TopicPerformanceSection
+          stats={stats}
+          isLoading={isStatsLoading}
+          error={statsError}
+          onRetry={fetchStats}
+          onExploreProblems={handleGoToProblems}
+          variant="compact"
+        />
+
+        {/* ==================================================================
             3. MAIN BODY: QUICK ACTIONS, PROFILE & RECENT ACTIVITY
             ================================================================== */}
         <div className="dashboard-main-layout">
@@ -589,7 +597,7 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
                 <span className="dashboard-section-eyebrow">QUICK ACTIONS</span>
                 <h3 className="dashboard-section-title">Next Steps</h3>
                 <p className="dashboard-section-desc">
-                  Jump directly into existing platform sections.
+                  Jump directly to your coding challenges, submission history, and profile.
                 </p>
               </div>
 
@@ -605,58 +613,44 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
                   <div className="action-tile-icon icon-violet">🧠</div>
                   <div className="action-tile-body">
                     <h4>Explore Problems</h4>
-                    <p>Browse algorithm and data structure problem categories in the catalog.</p>
+                    <p>Browse available coding challenges, filter by difficulty, and view your solved status.</p>
                   </div>
                   <span className="action-arrow">→</span>
                 </div>
 
                 <div 
                   className="action-tile" 
-                  onClick={() => onNavigateHome && onNavigateHome('features')} 
+                  onClick={handleScrollToHistory}
                   role="button" 
                   tabIndex={0}
-                  onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && onNavigateHome) onNavigateHome('features'); }}
-                  title="View learning tracks"
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleScrollToHistory(); }}
+                  title="Scroll to submission history"
                 >
-                  <div className="action-tile-icon icon-cyan">🗺️</div>
+                  <div className="action-tile-icon icon-cyan">📜</div>
                   <div className="action-tile-body">
-                    <h4>Learning Tracks</h4>
-                    <p>Review programming tracks covering Java, Python, and Full-Stack fundamentals.</p>
+                    <h4>Submission History</h4>
+                    <p>Review past verdicts, execution time, memory usage, and submitted code.</p>
                   </div>
-                  <span className="action-arrow">→</span>
+                  <span className="action-arrow">↓</span>
                 </div>
 
-                <div 
-                  className="action-tile" 
-                  onClick={() => onNavigateHome && onNavigateHome('features')} 
-                  role="button" 
-                  tabIndex={0}
-                  onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && onNavigateHome) onNavigateHome('features'); }}
-                  title="Visit 1v1 Battle Arena"
-                >
-                  <div className="action-tile-icon icon-amber">⚔️</div>
-                  <div className="action-tile-body">
-                    <h4>1v1 Battle Arena</h4>
-                    <p>Compete in timed coding challenges and improve your problem-solving speed.</p>
+                {onNavigateProfile && (
+                  <div 
+                    className="action-tile" 
+                    onClick={onNavigateProfile}
+                    role="button" 
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onNavigateProfile(); }}
+                    title="Open student profile settings"
+                  >
+                    <div className="action-tile-icon icon-amber">⚙️</div>
+                    <div className="action-tile-body">
+                      <h4>Manage Profile</h4>
+                      <p>Edit your name and email, upload a photo, or update your password.</p>
+                    </div>
+                    <span className="action-arrow">→</span>
                   </div>
-                  <span className="action-arrow">→</span>
-                </div>
-
-                <div 
-                  className="action-tile" 
-                  onClick={() => onNavigateHome && onNavigateHome('features')} 
-                  role="button" 
-                  tabIndex={0}
-                  onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && onNavigateHome) onNavigateHome('features'); }}
-                  title="View the leaderboard"
-                >
-                  <div className="action-tile-icon icon-violet">🏆</div>
-                  <div className="action-tile-body">
-                    <h4>Leaderboard</h4>
-                    <p>See where you rank among CodeClimb students and track the top climbers.</p>
-                  </div>
-                  <span className="action-arrow">→</span>
-                </div>
+                )}
 
                 <div 
                   className="action-tile" 
@@ -774,7 +768,7 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
                         <p className="activity-card-detail">
                           Submitted in <code>{sub.language}</code>
                           {sub.executionTimeMs != null && ` • ${sub.executionTimeMs} ms`}
-                          {sub.memoryKb != null && ` • ${sub.memoryKb >= 1024 ? Math.round(sub.memoryKb / 1024) + ' MB' : sub.memoryKb + ' KB'}`}
+                          {sub.memoryKb != null && ` • ${formatMemoryUsage(sub.memoryKb)}`}
                         </p>
                         <span className="activity-card-meta">
                           {formatDateTime(sub.submittedAt)}
@@ -830,7 +824,9 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
               </div>
             </div>
 
-            <SubmissionHistory />
+            <div id="submission-history">
+              <SubmissionHistory onNavigateWorkspace={onNavigateWorkspace} />
+            </div>
           </div>
         </div>
 

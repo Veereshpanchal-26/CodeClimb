@@ -252,6 +252,37 @@ export function getSubmissionDetails(authFetch, submissionId) {
 }
 
 /**
+ * Retrieves visible sample test cases for a problem (never returns hidden tests).
+ *
+ * Endpoint: GET /api/problems/{id}/samples
+ *
+ * @param {(endpoint: string, options?: RequestInit) => Promise<any>} authFetch
+ * @param {number|string} problemId
+ * @returns {Promise<Array<Object>>}
+ */
+export function getProblemSamples(authFetch, problemId) {
+  return authFetch(`/api/problems/${encodeURIComponent(problemId)}/samples`, { method: 'GET' });
+}
+
+/**
+ * Executes code sequentially against a problem's visible sample test cases without
+ * creating a submission record.
+ *
+ * Endpoint: POST /api/problems/{id}/run-samples
+ *
+ * @param {(endpoint: string, options?: RequestInit) => Promise<any>} authFetch
+ * @param {number|string} problemId
+ * @param {{ language: string, sourceCode: string }} payload
+ * @returns {Promise<Object>}
+ */
+export function runProblemSamples(authFetch, problemId, { language, sourceCode }) {
+  return authFetch(`/api/problems/${encodeURIComponent(problemId)}/run-samples`, {
+    method: 'POST',
+    body: JSON.stringify({ language, sourceCode })
+  });
+}
+
+/**
  * Authenticates a student via email/username and password.
  * 
  * Endpoint: POST /api/auth/login

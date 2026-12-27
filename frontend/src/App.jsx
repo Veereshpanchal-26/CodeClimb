@@ -228,6 +228,7 @@ function AppContent() {
               onNavigateLogin={() => navigateTo('login')}
               onNavigateProblems={() => navigateTo('problems')}
               onNavigateProfile={() => navigateTo('profile')}
+              onNavigateWorkspace={navigateToWorkspace}
             />
           </ProtectedView>
         )}
@@ -254,6 +255,7 @@ function AppContent() {
                 if (problemId) navigateToProblem(problemId);
               }}
               onNavigateDashboard={() => navigateTo('dashboard')}
+              onNavigateSubmissionHistory={() => navigateTo('dashboard', 'submission-history')}
             />
           </ProtectedView>
         )}

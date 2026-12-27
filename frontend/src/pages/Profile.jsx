@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useProfilePhoto } from '../hooks/useProfilePhoto';
 import { changeStudentPassword, getStudentDashboardStats, updateStudentProfile } from '../services/api';
 import { isStudentRole } from '../utils/auth';
+import TopicPerformanceSection from '../components/TopicPerformanceSection';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -673,6 +674,15 @@ function Profile({ onNavigateDashboard, onNavigateProblems, onNavigateLogin }) {
             )}
           </section>
         </div>
+
+        <TopicPerformanceSection
+          stats={stats}
+          isLoading={isStatsLoading}
+          error={statsError}
+          onRetry={handleRetryStats}
+          onExploreProblems={onNavigateProblems}
+          variant="detailed"
+        />
 
         {canEditStudentProfile && (
           <section className="profile-page-card profile-password-card" aria-labelledby="profile-password-heading">

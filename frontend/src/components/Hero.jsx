@@ -84,84 +84,6 @@ function findDuplicate(userIds) {
   }
   return -1;
 }`
-    },
-    csharp: {
-      name: 'C#',
-      file: 'ClimbRunner.cs',
-      icon: '🔷',
-      code: `// CodeClimb: Find Duplicate ID
-using System.Collections.Generic;
-
-public class ClimbRunner {
-    public int FindDuplicate(int[] userIds) {
-        var seen = new HashSet<int>();
-        foreach (int id in userIds) {
-            if (!seen.Add(id)) return id;
-        }
-        return -1;
-    }
-}`
-    },
-    php: {
-      name: 'PHP',
-      file: 'climb_runner.php',
-      icon: '🐘',
-      code: `<?php
-// CodeClimb: Find Duplicate ID
-function findDuplicate(array $userIds): int {
-    $seen = [];
-    foreach ($userIds as $id) {
-        if (isset($seen[$id])) return $id;
-        $seen[$id] = true;
-    }
-    return -1;
-}`
-    },
-    go: {
-      name: 'Go',
-      file: 'climb_runner.go',
-      icon: '🔵',
-      code: `// CodeClimb: Find Duplicate ID
-package main
-
-func findDuplicate(userIds []int) int {
-    seen := make(map[int]bool)
-    for _, id := range userIds {
-        if seen[id] { return id }
-        seen[id] = true
-    }
-    return -1;
-}`
-    },
-    kotlin: {
-      name: 'Kotlin',
-      file: 'ClimbRunner.kt',
-      icon: '🟣',
-      code: `// CodeClimb: Find Duplicate ID
-class ClimbRunner {
-    fun findDuplicate(userIds: IntArray): Int {
-        val seen = hashSetOf<Int>()
-        for (id in userIds) {
-            if (!seen.add(id)) return id
-        }
-        return -1
-    }
-}`
-    },
-    ruby: {
-      name: 'Ruby',
-      file: 'climb_runner.rb',
-      icon: '💎',
-      code: `# CodeClimb: Find Duplicate ID
-require 'set'
-
-def find_duplicate(user_ids)
-  seen = Set.new
-  user_ids.each do |id|
-    return id unless seen.add?(id)
-  end
-  -1
-end`
     }
   };
 
@@ -179,12 +101,12 @@ end`
           </div>
 
           <h1 className="hero-title">
-            Master Programming by <span className="text-gradient">Building &amp; Competing</span>
+            Master Programming by <span className="text-gradient">Building &amp; Practising</span>
           </h1>
 
           <p className="hero-description">
             Improve your programming skills through interactive coding challenges,
-            problem-solving practice, debugging exercises and competitive coding battles.
+            sandboxed code execution, automated test-case grading, and progress tracking.
           </p>
 
           <div className="hero-cta-group">

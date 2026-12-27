@@ -1,58 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getSubmissionDetails, getSubmissionHistory } from '../services/api';
+import {
+  PRIMARY_VERDICT_OPTIONS,
+  VERDICT_LABELS,
+  formatMemoryUsage,
+  formatVerdict,
+  getPassProgress,
+  getSubmissionProblemBadges,
+  getVerdictGuidance,
+  getVerdictTone
+} from '../utils/submissionDisplay';
 
 const SUBMISSIONS_PAGE_SIZE = 10;
-
-const VERDICT_LABELS = {
-  ACCEPTED: 'Accepted',
-  WRONG_ANSWER: 'Wrong Answer',
-  COMPILATION_ERROR: 'Compilation Error',
-  RUNTIME_ERROR: 'Runtime Error',
-  TIME_LIMIT_EXCEEDED: 'Time Limit Exceeded',
-  MEMORY_LIMIT_EXCEEDED: 'Memory Limit Exceeded',
-  SERVER_ERROR: 'Server Error',
-  SERVER_BUSY: 'Server Busy',
-  MISSING_TOOLCHAIN: 'Missing Toolchain',
-  PENDING: 'Pending',
-  RUNNING: 'Running'
-};
-
-const PRIMARY_VERDICT_OPTIONS = [
-  'ACCEPTED',
-  'WRONG_ANSWER',
-  'COMPILATION_ERROR',
-  'RUNTIME_ERROR',
-  'TIME_LIMIT_EXCEEDED'
-];
-
 const PRIMARY_VERDICT_SET = new Set(PRIMARY_VERDICT_OPTIONS);
-
-function getVerdictTone(status) {
-  switch (status) {
-    case 'ACCEPTED':
-      return 'accepted';
-    case 'WRONG_ANSWER':
-    case 'COMPILATION_ERROR':
-    case 'RUNTIME_ERROR':
-    case 'MEMORY_LIMIT_EXCEEDED':
-    case 'SERVER_ERROR':
-    case 'MISSING_TOOLCHAIN':
-      return 'error';
-    case 'TIME_LIMIT_EXCEEDED':
-    case 'SERVER_BUSY':
-      return 'warning';
-    case 'PENDING':
-    case 'RUNNING':
-      return 'active';
-    default:
-      return 'neutral';
-  }
-}
-
-function formatVerdict(status) {
-  return VERDICT_LABELS[status] || String(status || 'Unknown').replace(/_/g, ' ');
-}
 
 function formatDateTime(value) {
   if (!value) return 'Date unavailable';
@@ -64,7 +25,7 @@ function formatDateTime(value) {
   }).format(date);
 }
 
-function SubmissionHistory() {
+function SubmissionHistory({ onNavigateWorkspace }) {
   const { authFetch } = useAuth();
   const [submissions, setSubmissions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -73,6 +34,7 @@ function SubmissionHistory() {
   const [submissionDetails, setSubmissionDetails] = useState(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [verdictFilter, setVerdictFilter] = useState('ALL');
   const [languageFilter, setLanguageFilter] = useState('ALL');
@@ -80,14 +42,19 @@ function SubmissionHistory() {
   const [currentPage, setCurrentPage] = useState(1);
   const historyRequestId = useRef(0);
   const detailsRequestId = useRef(0);
+  const lastTriggerRef = useRef(null);
 
   const availableLanguages = useMemo(() => {
-    const languages = new Set();
+    const byLower = new Map();
     for (const submission of submissions) {
-      const lang = typeof submission?.language === 'string' ? submission.language.trim() : '';
-      if (lang) languages.add(lang);
+      const raw = typeof submission?.language === 'string' ? submission.language.trim() : '';
+      if (!raw) continue;
+      const key = raw.toLowerCase();
+      if (!byLower.has(key)) {
+        byLower.set(key, raw);
+      }
     }
-    return Array.from(languages).sort((a, b) => a.localeCompare(b));
+    return Array.from(byLower.values()).sort((a, b) => a.localeCompare(b));
   }, [submissions]);
 
   const filteredSubmissions = useMemo(() => {
@@ -211,7 +178,13 @@ function SubmissionHistory() {
     setSelectedSubmissionId(null);
     setSubmissionDetails(null);
     setDetailsError('');
+    setCopyStatus('');
     setIsLoadingDetails(false);
+    const trigger = lastTriggerRef.current;
+    lastTriggerRef.current = null;
+    if (trigger && typeof trigger.focus === 'function') {
+      requestAnimationFrame(() => trigger.focus());
+    }
   }, []);
 
   useEffect(() => {
@@ -223,12 +196,14 @@ function SubmissionHistory() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [selectedSubmissionId, closeDetails]);
 
-  const openDetails = async (submissionId) => {
+  const openDetails = async (submissionId, triggerElement = null) => {
     const requestId = detailsRequestId.current + 1;
     detailsRequestId.current = requestId;
+    lastTriggerRef.current = triggerElement;
     setSelectedSubmissionId(submissionId);
     setSubmissionDetails(null);
     setDetailsError('');
+    setCopyStatus('');
     setIsLoadingDetails(true);
 
     try {
@@ -248,6 +223,26 @@ function SubmissionHistory() {
         setIsLoadingDetails(false);
       }
     }
+  };
+
+  const handleCopyCode = async () => {
+    const source = submissionDetails?.sourceCode;
+    if (typeof source !== 'string') return;
+    try {
+      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+        throw new Error('Clipboard API unavailable');
+      }
+      await navigator.clipboard.writeText(source);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('error');
+    }
+  };
+
+  const handleOpenProblem = (problemId) => {
+    if (!problemId || typeof onNavigateWorkspace !== 'function') return;
+    closeDetails();
+    onNavigateWorkspace(problemId);
   };
 
   return (
@@ -369,11 +364,11 @@ function SubmissionHistory() {
 
       {filteredSubmissions.length > 0 && (
         <>
-          <p className="submission-history-count" aria-live="polite">
-            {totalPages > 1
-              ? `Showing ${pageStartIndex + 1}–${pageStartIndex + paginatedSubmissions.length} of ${filteredSubmissions.length} submissions`
-              : `${filteredSubmissions.length} ${filteredSubmissions.length === 1 ? 'submission' : 'submissions'}`}
-          </p>
+          {totalPages === 1 && (
+            <p className="submission-history-count" aria-live="polite">
+              {filteredSubmissions.length} {filteredSubmissions.length === 1 ? 'submission' : 'submissions'}
+            </p>
+          )}
           <ol
             className="submission-history-list"
             aria-label={sortOrder === 'oldest' ? 'Submissions, oldest first' : 'Submissions, newest first'}
@@ -381,31 +376,58 @@ function SubmissionHistory() {
             {paginatedSubmissions.map((submission) => {
               const status = String(submission.status || '').toUpperCase();
               const title = submission.problemTitle || `Problem #${submission.problemId ?? '—'}`;
+              const progress = getPassProgress(submission.passedTestCases, submission.totalTestCases);
+              const tone = getVerdictTone(status);
+              const badges = getSubmissionProblemBadges(submission);
               return (
                 <li key={submission.id}>
                   <button
                     type="button"
                     className="submission-history-item"
-                    onClick={() => openDetails(submission.id)}
+                    onClick={(event) => openDetails(submission.id, event.currentTarget)}
                     aria-label={`View ${title}, ${formatVerdict(status)} submission details`}
                   >
                     <span className="submission-history-item-top">
                       <span className="submission-history-problem">
-                        <strong>{title}</strong>
+                        <span className="submission-history-title-line">
+                          <strong>{title}</strong>
+                          {(badges.difficultyLabel || badges.topicLabel) && (
+                            <span className="submission-context-badges">
+                              {badges.difficultyLabel && (
+                                <span className={`diff-pill submission-context-pill ${badges.difficultyTone}`}>
+                                  {badges.difficultyLabel}
+                                </span>
+                              )}
+                              {badges.topicLabel && (
+                                <span className="submission-context-topic">
+                                  {badges.topicLabel}
+                                </span>
+                              )}
+                            </span>
+                          )}
+                        </span>
                         <span>Problem #{submission.problemId ?? '—'} · {submission.language || 'Language unavailable'}</span>
                       </span>
-                      <span className={`submission-verdict ${getVerdictTone(status)}`}>
+                      <span className={`submission-verdict ${tone}`}>
                         {formatVerdict(status)}
                       </span>
                     </span>
                     <span className="submission-history-item-meta">
-                      <span>Tests: {submission.passedTestCases ?? 0} / {submission.totalTestCases ?? 0}</span>
+                      <span className="submission-tests-cell">
+                        <span>Tests: {progress.passed} / {progress.total}</span>
+                        {progress.total > 0 && (
+                          <span className="submission-pass-track" aria-hidden="true">
+                            <span
+                              className={`submission-pass-fill ${tone}`}
+                              style={{ width: `${progress.percent}%` }}
+                            />
+                          </span>
+                        )}
+                      </span>
                       <span>Execution: {submission.executionTimeMs != null
                         ? `${submission.executionTimeMs} ms`
                         : 'N/A'}</span>
-                      <span>Memory: {submission.memoryKb != null
-                        ? `${submission.memoryKb} KB`
-                        : 'N/A'}</span>
+                      <span>Memory: {formatMemoryUsage(submission.memoryKb)}</span>
                       <time dateTime={submission.submittedAt || undefined}>
                         {formatDateTime(submission.submittedAt)}
                       </time>
@@ -487,30 +509,102 @@ function SubmissionHistory() {
               </div>
             )}
             {detailsError && <p className="submission-history-message error" role="alert">{detailsError}</p>}
-            {submissionDetails && (
-              <>
-                <div className="submission-details-summary">
-                  <span className={`submission-verdict ${getVerdictTone(String(submissionDetails.status || '').toUpperCase())}`}>
-                    {formatVerdict(String(submissionDetails.status || '').toUpperCase())}
-                  </span>
-                  <span>{submissionDetails.language || 'Language unavailable'}</span>
-                  <span>Tests: {submissionDetails.passedTestCases ?? 0} / {submissionDetails.totalTestCases ?? 0}</span>
-                  <span>Execution: {submissionDetails.executionTimeMs != null
-                    ? `${submissionDetails.executionTimeMs} ms`
-                    : 'N/A'}</span>
-                  <span>Memory: {submissionDetails.memoryKb != null
-                    ? `${submissionDetails.memoryKb} KB`
-                    : 'N/A'}</span>
-                  <time dateTime={submissionDetails.submittedAt || undefined}>
-                    {formatDateTime(submissionDetails.submittedAt)}
-                  </time>
-                </div>
-                <div className="submission-details-source">
-                  <h4>Submitted source code</h4>
-                  <pre><code>{submissionDetails.sourceCode}</code></pre>
-                </div>
-              </>
-            )}
+            {submissionDetails && (() => {
+              const detailsStatus = String(submissionDetails.status || '').toUpperCase();
+              const detailsTone = getVerdictTone(detailsStatus);
+              const detailsProgress = getPassProgress(
+                submissionDetails.passedTestCases,
+                submissionDetails.totalTestCases
+              );
+              const detailsGuidance = getVerdictGuidance(detailsStatus);
+              const detailsBadges = getSubmissionProblemBadges(submissionDetails);
+
+              return (
+                <>
+                  <div className="submission-details-summary">
+                    <span className={`submission-verdict ${detailsTone}`}>
+                      {formatVerdict(detailsStatus)}
+                    </span>
+                    {detailsBadges.difficultyLabel && (
+                      <span className={`diff-pill submission-context-pill ${detailsBadges.difficultyTone}`}>
+                        {detailsBadges.difficultyLabel}
+                      </span>
+                    )}
+                    {detailsBadges.topicLabel && (
+                      <span className="submission-context-topic">
+                        {detailsBadges.topicLabel}
+                      </span>
+                    )}
+                    <span className="submission-language-tag">
+                      {submissionDetails.language || 'Language unavailable'}
+                    </span>
+                    <span className="submission-tests-cell">
+                      <span>Tests: {detailsProgress.passed} / {detailsProgress.total}</span>
+                      {detailsProgress.total > 0 && (
+                        <span className="submission-pass-track" aria-hidden="true">
+                          <span
+                            className={`submission-pass-fill ${detailsTone}`}
+                            style={{ width: `${detailsProgress.percent}%` }}
+                          />
+                        </span>
+                      )}
+                    </span>
+                    <span>Execution: {submissionDetails.executionTimeMs != null
+                      ? `${submissionDetails.executionTimeMs} ms`
+                      : 'N/A'}</span>
+                    <span>Memory: {formatMemoryUsage(submissionDetails.memoryKb)}</span>
+                    <time dateTime={submissionDetails.submittedAt || undefined}>
+                      {formatDateTime(submissionDetails.submittedAt)}
+                    </time>
+                  </div>
+
+                  {detailsGuidance && (
+                    <p className={`submission-guidance-note ${detailsTone}`} role="note">
+                      {detailsGuidance}
+                    </p>
+                  )}
+
+                  <div className="submission-details-source">
+                    <div className="submission-details-source-header">
+                      <h4>Submitted source code</h4>
+                      <div className="submission-details-actions">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={handleCopyCode}
+                        >
+                          {copyStatus === 'copied'
+                            ? 'Copied!'
+                            : copyStatus === 'error'
+                              ? 'Copy failed'
+                              : 'Copy code'}
+                        </button>
+                        {submissionDetails.problemId && typeof onNavigateWorkspace === 'function' && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => handleOpenProblem(submissionDetails.problemId)}
+                          >
+                            {detailsStatus === 'ACCEPTED' ? 'Open problem →' : 'Solve again →'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {copyStatus === 'error' && (
+                      <p className="submission-copy-feedback error" role="alert">
+                        Unable to copy automatically. Select the code below and copy manually.
+                      </p>
+                    )}
+                    {copyStatus === 'copied' && (
+                      <p className="submission-copy-feedback success" role="status">
+                        Source code copied to clipboard.
+                      </p>
+                    )}
+                    <pre><code>{submissionDetails.sourceCode}</code></pre>
+                  </div>
+                </>
+              );
+            })()}
           </section>
         </div>
       )}

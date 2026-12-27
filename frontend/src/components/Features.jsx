@@ -12,39 +12,39 @@ function Features() {
     {
       icon: '⚡',
       title: 'Multi-Language Code Execution',
-      description: 'Write, compile and execute programs in different supported programming languages.',
+      description: 'Write, run, and test code in Java, Python, C, C++, and JavaScript using a hosted sandbox.',
       tag: 'MULTI-LANG',
       highlight: true
     },
     {
       icon: '🧠',
       title: 'Programming Fundamentals',
-      description: 'Strengthen your understanding of programming concepts, algorithms and data structures.',
+      description: 'Strengthen your understanding of programming concepts, algorithms, and data structures through hands-on problems.',
       tag: 'CORE'
     },
     {
-      icon: '🌐',
-      title: 'Full Stack Development',
-      description: 'Learn frontend, backend, APIs and database integration through practical projects.',
-      tag: 'FULL STACK'
+      icon: '✅',
+      title: 'Automated Test-Case Grading',
+      description: 'Submit solutions for evaluation against visible and hidden test cases with verdict, execution time, and peak memory reporting.',
+      tag: 'GRADING'
     },
     {
       icon: '⚔️',
       title: 'Competitive Coding Battles',
-      description: 'Compete in timed coding challenges and improve your problem-solving speed.',
-      tag: 'ARENA'
+      description: 'Planned feature: timed head-to-head coding challenges (not yet available).',
+      tag: 'PLANNED'
     },
     {
       icon: '📊',
       title: 'Performance Analytics',
-      description: 'Track execution time, memory usage, accuracy and programming progress.',
+      description: 'Track problems solved, submission accuracy, difficulty progress, and your learning streak.',
       tag: 'ANALYTICS'
     },
     {
       icon: '🗺️',
       title: 'Personalized Learning Tracks',
-      description: 'Follow structured learning paths covering programming fundamentals, algorithms, development and software engineering.',
-      tag: 'TRACKS'
+      description: 'Planned feature: structured learning paths organized by topic (not yet available).',
+      tag: 'PLANNED'
     }
   ];
 

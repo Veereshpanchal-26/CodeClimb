@@ -20,14 +20,13 @@ function Footer({ onNavigateProblems }) {
             </span>
           </div>
           <p className="footer-brand-desc">
-            The complete multi-language programming and coding platform. Learn, practise, build and compete with CodeClimb.
+            A multi-language coding practice platform to solve challenges, run code safely, and track your progress.
           </p>
         </div>
 
         <div className="footer-links-col">
           <h4 className="footer-col-title">Platform</h4>
           <ul>
-            <li><a href="#features">Learning Tracks</a></li>
             <li>
               <a 
                 href="#problems" 
@@ -41,19 +40,20 @@ function Footer({ onNavigateProblems }) {
                 Coding Challenges
               </a>
             </li>
-            <li><a href="#arena">1v1 Arena Battles</a></li>
-            <li><a href="#leaderboard">Global Leaderboard</a></li>
+            <li><span className="footer-tech-note">Learning Tracks (Planned)</span></li>
+            <li><span className="footer-tech-note">1v1 Arena Battles (Planned)</span></li>
+            <li><span className="footer-tech-note">Global Leaderboard (Planned)</span></li>
           </ul>
         </div>
 
         <div className="footer-links-col">
           <h4 className="footer-col-title">Supported Languages</h4>
           <ul>
-            <li><a href="#lang">Java &amp; Kotlin</a></li>
-            <li><a href="#lang">Python 3</a></li>
-            <li><a href="#lang">C &amp; C++</a></li>
-            <li><a href="#lang">JavaScript &amp; TypeScript</a></li>
-            <li><a href="#lang">Go, C#, PHP &amp; Ruby</a></li>
+            <li><span className="footer-tech-note">Java</span></li>
+            <li><span className="footer-tech-note">Python 3</span></li>
+            <li><span className="footer-tech-note">C</span></li>
+            <li><span className="footer-tech-note">C++</span></li>
+            <li><span className="footer-tech-note">JavaScript</span></li>
           </ul>
         </div>
 
@@ -71,8 +71,7 @@ function Footer({ onNavigateProblems }) {
       <div className="footer-bottom">
         <p>&copy; {new Date().getFullYear()} CodeClimb. All rights reserved.</p>
         <div className="footer-legal">
-          <a href="#privacy">Privacy Policy</a>
-          <a href="#terms">Terms of Service</a>
+          <span className="footer-tech-note">Portfolio Project</span>
         </div>
       </div>
     </footer>

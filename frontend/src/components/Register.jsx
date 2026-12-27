@@ -219,7 +219,7 @@ function Register({ onNavigateHome, onNavigateLogin }) {
           </div>
           <h2 className="auth-title">Create Student Account</h2>
           <p className="auth-subtitle">
-            Join CodeClimb to solve problems, track your progress, and compete in coding battles.
+            Join CodeClimb to solve coding problems, review submissions, and track your progress.
           </p>
         </div>
 

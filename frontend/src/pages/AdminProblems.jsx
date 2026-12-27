@@ -2,6 +2,11 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import TestCaseManager from '../components/admin/TestCaseManager';
 import {
+  DEFAULT_PROBLEM_TOPIC,
+  PROBLEM_TOPICS,
+  normalizeTopic
+} from '../utils/problemTopics';
+import {
   getAdminProblems,
   getAdminProblemById,
   createAdminProblem,
@@ -9,9 +14,17 @@ import {
   deleteAdminProblem
 } from '../services/api';
 
+const VALID_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD'];
+
+function normalizeDifficulty(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().toUpperCase();
+}
+
 const EMPTY_FORM = {
   title: '',
   difficulty: 'EASY',
+  topic: DEFAULT_PROBLEM_TOPIC,
   description: '',
   inputDescription: '',
   outputDescription: '',
@@ -50,12 +63,18 @@ function validateProblemForm(data) {
   const errors = {};
   if (!data.title || !data.title.trim()) {
     errors.title = 'Title is required.';
-  } else if (data.title.trim().length > 100) {
-    errors.title = 'Title must not exceed 100 characters.';
+  } else if (data.title.trim().length > 200) {
+    errors.title = 'Title must not exceed 200 characters.';
   }
 
-  if (!data.difficulty || !['EASY', 'MEDIUM', 'HARD'].includes(data.difficulty)) {
+  const normalizedDifficulty = normalizeDifficulty(data.difficulty);
+  if (!normalizedDifficulty || !VALID_DIFFICULTIES.includes(normalizedDifficulty)) {
     errors.difficulty = 'Difficulty must be EASY, MEDIUM, or HARD.';
+  }
+
+  const normalizedTopic = normalizeTopic(data.topic);
+  if (!normalizedTopic) {
+    errors.topic = 'Please select a valid topic.';
   }
 
   if (!data.description || !data.description.trim()) {
@@ -211,9 +230,10 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
     let medium = 0;
     let hard = 0;
     for (const p of problems) {
-      if (p.difficulty === 'EASY') easy += 1;
-      else if (p.difficulty === 'MEDIUM') medium += 1;
-      else if (p.difficulty === 'HARD') hard += 1;
+      const normalized = normalizeDifficulty(p?.difficulty);
+      if (normalized === 'EASY') easy += 1;
+      else if (normalized === 'MEDIUM') medium += 1;
+      else if (normalized === 'HARD') hard += 1;
     }
     return { total, easy, medium, hard };
   }, [problems]);
@@ -222,7 +242,9 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
   const filteredProblems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return problems.filter((p) => {
-      const matchesDifficulty = difficultyFilter === 'ALL' || p.difficulty === difficultyFilter;
+      const matchesDifficulty =
+        difficultyFilter === 'ALL' ||
+        normalizeDifficulty(p?.difficulty) === normalizeDifficulty(difficultyFilter);
       const matchesSearch = !query || (p.title && p.title.toLowerCase().includes(query));
       return matchesDifficulty && matchesSearch;
     });
@@ -239,7 +261,8 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
     setSelectedProblem(problem);
     setFormData({
       title: problem.title || '',
-      difficulty: problem.difficulty || 'EASY',
+      difficulty: normalizeDifficulty(problem.difficulty) || 'EASY',
+      topic: normalizeTopic(problem.topic) || DEFAULT_PROBLEM_TOPIC,
       description: problem.description || '',
       inputDescription: problem.inputDescription || '',
       outputDescription: problem.outputDescription || '',
@@ -258,7 +281,8 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
         setSelectedProblem(freshProblem);
         setFormData({
           title: freshProblem.title || '',
-          difficulty: freshProblem.difficulty || 'EASY',
+          difficulty: normalizeDifficulty(freshProblem.difficulty) || 'EASY',
+          topic: normalizeTopic(freshProblem.topic) || DEFAULT_PROBLEM_TOPIC,
           description: freshProblem.description || '',
           inputDescription: freshProblem.inputDescription || '',
           outputDescription: freshProblem.outputDescription || '',
@@ -333,6 +357,7 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
       const payload = {
         title: formData.title.trim(),
         difficulty: formData.difficulty,
+        topic: normalizeTopic(formData.topic) || DEFAULT_PROBLEM_TOPIC,
         description: formData.description.trim(),
         inputDescription: formData.inputDescription.trim(),
         outputDescription: formData.outputDescription.trim(),
@@ -373,6 +398,7 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
       const payload = {
         title: formData.title.trim(),
         difficulty: formData.difficulty,
+        topic: normalizeTopic(formData.topic) || DEFAULT_PROBLEM_TOPIC,
         description: formData.description.trim(),
         inputDescription: formData.inputDescription.trim(),
         outputDescription: formData.outputDescription.trim(),
@@ -638,6 +664,7 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
                   <tr>
                     <th style={{ width: '80px' }}>ID</th>
                     <th>Problem Title</th>
+                    <th style={{ width: '150px' }}>Topic</th>
                     <th style={{ width: '130px' }}>Difficulty</th>
                     <th style={{ width: '150px' }}>Created Date</th>
                     <th style={{ width: '310px', textAlign: 'right' }}>Actions</th>
@@ -646,6 +673,7 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
                 <tbody>
                   {filteredProblems.map((p) => {
                     const diffClass = String(p.difficulty || '').toLowerCase();
+                    const topicLabel = p.topic || DEFAULT_PROBLEM_TOPIC;
                     return (
                       <tr key={p.id} className="admin-table-row">
                         <td className="cell-id">
@@ -660,6 +688,9 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
                           >
                             {p.title}
                           </button>
+                        </td>
+                        <td className="cell-topic">
+                          <span className="topic-pill">{topicLabel}</span>
                         </td>
                         <td className="cell-diff">
                           <span className={`diff-pill ${diffClass}`}>
@@ -780,7 +811,7 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
                     className={`form-input ${formErrors.title ? 'input-error' : ''}`}
                     placeholder="e.g. Two Sum, Valid Palindrome"
                     value={formData.title}
-                    maxLength={100}
+                    maxLength={200}
                     disabled={isSubmitting}
                     onChange={(e) => handleInputChange('title', e.target.value)}
                     required
@@ -789,9 +820,9 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
                     {formErrors.title ? (
                       <span className="form-field-error">{formErrors.title}</span>
                     ) : (
-                      <span className="form-field-hint">Max 100 characters. Must be unique.</span>
+                      <span className="form-field-hint">Max 200 characters. Must be unique.</span>
                     )}
-                    <span className="char-count">{formData.title.length}/100</span>
+                    <span className="char-count">{formData.title.length}/200</span>
                   </div>
                 </div>
 
@@ -815,6 +846,28 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
                     <span className="form-field-error">{formErrors.difficulty}</span>
                   )}
                 </div>
+              </div>
+
+              {/* Topic Selection */}
+              <div className="form-group">
+                <label htmlFor="problem-topic" className="form-label">
+                  Topic <span className="required-star">*</span>
+                </label>
+                <select
+                  id="problem-topic"
+                  className={`form-input form-select ${formErrors.topic ? 'input-error' : ''}`}
+                  value={formData.topic}
+                  disabled={isSubmitting}
+                  onChange={(e) => handleInputChange('topic', e.target.value)}
+                  required
+                >
+                  {PROBLEM_TOPICS.map((topic) => (
+                    <option key={topic} value={topic}>{topic}</option>
+                  ))}
+                </select>
+                {formErrors.topic && (
+                  <span className="form-field-error">{formErrors.topic}</span>
+                )}
               </div>
 
               {/* Description */}
@@ -1025,6 +1078,9 @@ export default function AdminProblems({ onNavigateDashboard, onNavigateProblem }
                   <span className="problem-id-tag">#{selectedProblem.id}</span>
                   <span className={`diff-pill ${String(selectedProblem.difficulty || '').toLowerCase()}`}>
                     {selectedProblem.difficulty}
+                  </span>
+                  <span className="topic-pill">
+                    {selectedProblem.topic || DEFAULT_PROBLEM_TOPIC}
                   </span>
                   <span className="admin-created-badge">
                     Created: {formatDate(selectedProblem.createdAt)}
