@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useBookmarks } from '../hooks/useBookmarks';
 import { getSubmissionHistory } from '../services/api';
+import BookmarkButton from './BookmarkButton';
 import CodingWorkspace from './CodingWorkspace';
 import {
   DEFAULT_PROBLEM_TOPIC,
@@ -78,11 +80,18 @@ function Problems({
   onNavigateProblem,
   onNavigateWorkspace,
   onNavigateProblems,
+  onNavigateBookmarks,
   onNavigateDetails,
   onNavigateDashboard,
   onNavigateSubmissionHistory
 }) {
   const { authFetch, sessionKey } = useAuth();
+  const {
+    bookmarkCount,
+    isStudentSession,
+    mutationError: bookmarkMutationError,
+    clearMutationError: clearBookmarkMutationError
+  } = useBookmarks();
   const [initialFilters] = useState(() => getInitialCatalogFilters(problemId));
   const [listResult, setListResult] = useState({ key: null, status: 'loading', data: [], error: '' });
   const [submissionsResult, setSubmissionsResult] = useState({ key: null, status: 'loading', data: [], error: '' });
@@ -382,20 +391,35 @@ function Problems({
           {detailStatus === 'success' && detail && (
             <>
               <header className="problem-detail-header">
-                <div className="problem-meta-row">
-                  <span className={`diff-pill ${getDifficultyClass(detail.difficulty)}`}>
-                    {detail.difficulty}
-                  </span>
-                  <span className="topic-pill">
-                    {detail.topic || DEFAULT_PROBLEM_TOPIC}
-                  </span>
-                  {detail.createdAt && (
-                    <span className="category-pill">
-                      Added {new Date(detail.createdAt).toLocaleDateString()}
+                <div className="problem-detail-header-top">
+                  <div className="problem-meta-row">
+                    <span className={`diff-pill ${getDifficultyClass(detail.difficulty)}`}>
+                      {detail.difficulty}
                     </span>
-                  )}
+                    <span className="topic-pill">
+                      {detail.topic || DEFAULT_PROBLEM_TOPIC}
+                    </span>
+                    {detail.createdAt && (
+                      <span className="category-pill">
+                        Added {new Date(detail.createdAt).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                  <BookmarkButton
+                    problemId={detail.id}
+                    problemTitle={detail.title}
+                    showLabel
+                  />
                 </div>
                 <h1 className="problem-detail-title">{detail.title}</h1>
+                {bookmarkMutationError && (
+                  <div className="catalog-progress-notice bookmark-error-banner" role="alert">
+                    <span>{bookmarkMutationError}</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={clearBookmarkMutationError}>
+                      Dismiss
+                    </button>
+                  </div>
+                )}
               </header>
 
               <article className="problem-detail-card">
@@ -462,10 +486,30 @@ function Problems({
               Browse real programming challenges, review the complete requirements, and build your problem-solving skills.
             </p>
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onNavigateDashboard}>
-            Student Dashboard
-          </button>
+          <div className="catalog-header-actions">
+            {isStudentSession && typeof onNavigateBookmarks === 'function' && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onNavigateBookmarks}
+              >
+                Saved ({bookmarkCount})
+              </button>
+            )}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onNavigateDashboard}>
+              Student Dashboard
+            </button>
+          </div>
         </header>
+
+        {bookmarkMutationError && (
+          <div className="catalog-progress-notice bookmark-error-banner" role="alert">
+            <span>{bookmarkMutationError}</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={clearBookmarkMutationError}>
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <div className="catalog-filter-bar">
           <div className="catalog-search-wrapper">
@@ -666,6 +710,10 @@ function Problems({
                     </div>
                   </button>
                   <div className="catalog-problem-actions">
+                    <BookmarkButton
+                      problemId={problem.id}
+                      problemTitle={problem.title}
+                    />
                     <button
                       type="button"
                       className="btn btn-primary btn-sm catalog-solve-btn"

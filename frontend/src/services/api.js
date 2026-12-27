@@ -252,6 +252,63 @@ export function getSubmissionDetails(authFetch, submissionId) {
 }
 
 /**
+ * Retrieves all problems bookmarked by the currently authenticated student.
+ *
+ * Endpoint: GET /api/student/bookmarks
+ *
+ * @param {(endpoint: string, options?: RequestInit) => Promise<any>} authFetch
+ * @returns {Promise<Array<Object>>}
+ */
+export function getStudentBookmarks(authFetch) {
+  return authFetch('/api/student/bookmarks', { method: 'GET' });
+}
+
+/**
+ * Bookmarks a problem for the currently authenticated student (idempotent).
+ *
+ * Endpoint: POST /api/student/bookmarks/{problemId}
+ *
+ * @param {(endpoint: string, options?: RequestInit) => Promise<any>} authFetch
+ * @param {number|string} problemId
+ * @returns {Promise<Object>}
+ */
+export function addStudentBookmark(authFetch, problemId) {
+  return authFetch(`/api/student/bookmarks/${encodeURIComponent(problemId)}`, {
+    method: 'POST'
+  });
+}
+
+/**
+ * Removes a bookmarked problem for the currently authenticated student (idempotent).
+ *
+ * Endpoint: DELETE /api/student/bookmarks/{problemId}
+ *
+ * @param {(endpoint: string, options?: RequestInit) => Promise<any>} authFetch
+ * @param {number|string} problemId
+ * @returns {Promise<null>}
+ */
+export function removeStudentBookmark(authFetch, problemId) {
+  return authFetch(`/api/student/bookmarks/${encodeURIComponent(problemId)}`, {
+    method: 'DELETE'
+  });
+}
+
+/**
+ * Checks whether a problem is bookmarked by the currently authenticated student.
+ *
+ * Endpoint: GET /api/student/bookmarks/{problemId}/status
+ *
+ * @param {(endpoint: string, options?: RequestInit) => Promise<any>} authFetch
+ * @param {number|string} problemId
+ * @returns {Promise<{ problemId: number, bookmarked: boolean }>}
+ */
+export function getStudentBookmarkStatus(authFetch, problemId) {
+  return authFetch(`/api/student/bookmarks/${encodeURIComponent(problemId)}/status`, {
+    method: 'GET'
+  });
+}
+
+/**
  * Retrieves visible sample test cases for a problem (never returns hidden tests).
  *
  * Endpoint: GET /api/problems/{id}/samples

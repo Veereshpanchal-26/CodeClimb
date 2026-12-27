@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { BookmarkProvider } from './context/BookmarkContext';
 import { isAdminRole } from './utils/auth';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
@@ -11,6 +12,7 @@ import Login from './components/Login';
 import Register from './components/Register';
 import Dashboard from './components/Dashboard';
 import Problems from './components/Problems';
+import BookmarkedProblems from './components/BookmarkedProblems';
 import AdminProblems from './pages/AdminProblems';
 import Profile from './pages/Profile';
 import './App.css';
@@ -58,6 +60,22 @@ function AdminRoute({ children, onRedirectLogin, onRedirectUnauthorized }) {
   return children;
 }
 
+function StudentRoute({ children, onRedirectLogin, onRedirectAdmin }) {
+  const { isAuthenticated, isAdmin } = useAuth();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      onRedirectLogin();
+    } else if (isAdmin) {
+      onRedirectAdmin();
+    }
+  }, [isAuthenticated, isAdmin, onRedirectLogin, onRedirectAdmin]);
+
+  if (!isAuthenticated || isAdmin) return null;
+
+  return children;
+}
+
 function getRouteFromPath() {
   const path = window.location.pathname;
   const solveMatch = path.match(/^\/problems\/([^/]+)\/solve\/?$/);
@@ -82,6 +100,7 @@ function getRouteFromPath() {
     return { view: 'problems', problemId, workspace: false };
   }
   if (path === '/problems' || path === '/problems/') return { view: 'problems', problemId: null, workspace: false };
+  if (path === '/bookmarks' || path === '/bookmarks/') return { view: 'bookmarks', problemId: null, workspace: false };
   if (path === '/admin' || path === '/admin/') return { view: 'admin', problemId: null, workspace: false };
   if (path === '/profile' || path === '/profile/') return { view: 'profile', problemId: null, workspace: false };
   if (path === '/login') return { view: 'login', problemId: null, workspace: false };
@@ -98,6 +117,7 @@ function getPathForView(view, anchor = null) {
     dashboard: '/dashboard',
     profile: '/profile',
     problems: '/problems',
+    bookmarks: '/bookmarks',
     admin: '/admin'
   }[view] || '/';
   return view === 'home' && anchor ? `${basePath}#${encodeURIComponent(anchor)}` : basePath;
@@ -251,6 +271,7 @@ function AppContent() {
               onNavigateProblem={navigateToProblem}
               onNavigateWorkspace={navigateToWorkspace}
               onNavigateProblems={() => navigateTo('problems', null, true)}
+              onNavigateBookmarks={() => navigateTo('bookmarks')}
               onNavigateDetails={() => {
                 if (problemId) navigateToProblem(problemId);
               }}
@@ -258,6 +279,20 @@ function AppContent() {
               onNavigateSubmissionHistory={() => navigateTo('dashboard', 'submission-history')}
             />
           </ProtectedView>
+        )}
+
+        {currentView === 'bookmarks' && (
+          <StudentRoute
+            onRedirectLogin={() => navigateTo('login', null, true)}
+            onRedirectAdmin={() => navigateTo('admin', null, true)}
+          >
+            <BookmarkedProblems
+              onNavigateProblem={navigateToProblem}
+              onNavigateWorkspace={navigateToWorkspace}
+              onNavigateProblems={() => navigateTo('problems')}
+              onNavigateDashboard={() => navigateTo('dashboard')}
+            />
+          </StudentRoute>
         )}
       </main>
 
@@ -275,7 +310,9 @@ function AppContent() {
 function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <BookmarkProvider>
+        <AppContent />
+      </BookmarkProvider>
     </AuthProvider>
   );
 }

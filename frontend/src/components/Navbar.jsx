@@ -74,6 +74,16 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
                   Admin
                 </button>
               )}
+              {!isAdmin && (
+                <button
+                  type="button"
+                  className={`btn btn-ghost btn-sm ${currentView === 'bookmarks' ? 'btn-active-auth' : ''}`}
+                  onClick={() => onAuthClick('bookmarks')}
+                  title="View Saved Problems"
+                >
+                  Bookmarks
+                </button>
+              )}
               <button 
                 type="button" 
                 className={`btn btn-secondary btn-sm ${currentView === 'dashboard' ? 'btn-active-auth' : ''}`}
@@ -149,6 +159,15 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
                     onClick={() => { setMobileMenuOpen(false); onAuthClick('profile'); }}
                   >
                     Profile
+                  </button>
+                )}
+                {!isAdmin && (
+                  <button
+                    type="button"
+                    className={`btn btn-secondary btn-full ${currentView === 'bookmarks' ? 'btn-active-auth' : ''}`}
+                    onClick={() => { setMobileMenuOpen(false); onAuthClick('bookmarks'); }}
+                  >
+                    Bookmarks
                   </button>
                 )}
                 <button 

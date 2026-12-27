@@ -8,6 +8,8 @@ import {
   runProblemSamples
 } from '../services/api';
 import WorkspacePreviousSubmissions from './WorkspacePreviousSubmissions';
+import BookmarkButton from './BookmarkButton';
+import { useBookmarks } from '../hooks/useBookmarks';
 import { DEFAULT_PROBLEM_TOPIC } from '../utils/problemTopics';
 import { apiRequestCache } from '../utils/requestCache';
 import {
@@ -100,6 +102,10 @@ function CodingWorkspace({
   onNavigateSubmissionHistory
 }) {
   const { authFetch, user, sessionKey } = useAuth();
+  const {
+    mutationError: bookmarkMutationError,
+    clearMutationError: clearBookmarkMutationError
+  } = useBookmarks();
   const studentId = user?.id;
   const [fetchedProblemList, setFetchedProblemList] = useState([]);
   const problemList = Array.isArray(initialProblems) ? initialProblems : fetchedProblemList;
@@ -987,7 +993,21 @@ function CodingWorkspace({
                         {problemStatusMeta.label}
                       </span>
                     )}
+                    <BookmarkButton
+                      problemId={currentResult.problem.id}
+                      problemTitle={currentResult.problem.title}
+                      showLabel
+                      className="workspace-bookmark-btn"
+                    />
                   </div>
+                  {bookmarkMutationError && (
+                    <div className="catalog-progress-notice bookmark-error-banner" role="alert">
+                      <span>{bookmarkMutationError}</span>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={clearBookmarkMutationError}>
+                        Dismiss
+                      </button>
+                    </div>
+                  )}
                   <h1>{currentResult.problem.title}</h1>
                   <p className="workspace-problem-id">Problem #{currentResult.problem.id}</p>
                 </div>
