@@ -14,6 +14,7 @@ import Dashboard from './components/Dashboard';
 import Problems from './components/Problems';
 import BookmarkedProblems from './components/BookmarkedProblems';
 import Roadmap from './pages/Roadmap';
+import Leaderboard from './pages/Leaderboard';
 import AdminProblems from './pages/AdminProblems';
 import Profile from './pages/Profile';
 import './App.css';
@@ -103,6 +104,7 @@ function getRouteFromPath() {
   if (path === '/problems' || path === '/problems/') return { view: 'problems', problemId: null, workspace: false };
   if (path === '/bookmarks' || path === '/bookmarks/') return { view: 'bookmarks', problemId: null, workspace: false };
   if (path === '/roadmap' || path === '/roadmap/') return { view: 'roadmap', problemId: null, workspace: false };
+  if (path === '/leaderboard' || path === '/leaderboard/') return { view: 'leaderboard', problemId: null, workspace: false };
   if (path === '/admin' || path === '/admin/') return { view: 'admin', problemId: null, workspace: false };
   if (path === '/profile' || path === '/profile/') return { view: 'profile', problemId: null, workspace: false };
   if (path === '/login') return { view: 'login', problemId: null, workspace: false };
@@ -121,6 +123,7 @@ function getPathForView(view, anchor = null) {
     problems: '/problems',
     bookmarks: '/bookmarks',
     roadmap: '/roadmap',
+    leaderboard: '/leaderboard',
     admin: '/admin'
   }[view] || '/';
   return view === 'home' && anchor ? `${basePath}#${encodeURIComponent(anchor)}` : basePath;
@@ -305,6 +308,18 @@ function AppContent() {
           >
             <Roadmap
               onNavigateWorkspace={navigateToWorkspace}
+              onNavigateProblems={() => navigateTo('problems')}
+              onNavigateDashboard={() => navigateTo('dashboard')}
+            />
+          </StudentRoute>
+        )}
+
+        {currentView === 'leaderboard' && (
+          <StudentRoute
+            onRedirectLogin={() => navigateTo('login', null, true)}
+            onRedirectAdmin={() => navigateTo('admin', null, true)}
+          >
+            <Leaderboard
               onNavigateProblems={() => navigateTo('problems')}
               onNavigateDashboard={() => navigateTo('dashboard')}
             />

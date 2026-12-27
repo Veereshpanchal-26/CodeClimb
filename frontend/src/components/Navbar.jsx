@@ -87,6 +87,16 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
               {!isAdmin && (
                 <button
                   type="button"
+                  className={`btn btn-ghost btn-sm ${currentView === 'leaderboard' ? 'btn-active-auth' : ''}`}
+                  onClick={() => onAuthClick('leaderboard')}
+                  title="Student Leaderboard"
+                >
+                  Leaderboard
+                </button>
+              )}
+              {!isAdmin && (
+                <button
+                  type="button"
                   className={`btn btn-ghost btn-sm ${currentView === 'bookmarks' ? 'btn-active-auth' : ''}`}
                   onClick={() => onAuthClick('bookmarks')}
                   title="View Saved Problems"
@@ -178,6 +188,15 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
                     onClick={() => { setMobileMenuOpen(false); onAuthClick('roadmap'); }}
                   >
                     Roadmap
+                  </button>
+                )}
+                {!isAdmin && (
+                  <button
+                    type="button"
+                    className={`btn btn-secondary btn-full ${currentView === 'leaderboard' ? 'btn-active-auth' : ''}`}
+                    onClick={() => { setMobileMenuOpen(false); onAuthClick('leaderboard'); }}
+                  >
+                    Leaderboard
                   </button>
                 )}
                 {!isAdmin && (

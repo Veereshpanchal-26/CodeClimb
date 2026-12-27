@@ -365,6 +365,24 @@ export function getStudentActivityCalendar(authFetch, year) {
 }
 
 /**
+ * Retrieves the paginated Student Leaderboard (ROLE_STUDENT only, public-safe fields).
+ * Endpoint: GET /api/student/leaderboard?page=0&size=20
+ */
+export function getStudentLeaderboard(authFetch, { page = 0, size = 20 } = {}) {
+  const safePage = Number.isInteger(Number(page)) && Number(page) >= 0 ? Number(page) : 0;
+  const safeSize = Number.isInteger(Number(size)) && Number(size) >= 1 ? Number(size) : 20;
+  return authFetch(`/api/student/leaderboard?page=${safePage}&size=${safeSize}`, { method: 'GET' });
+}
+
+/**
+ * Retrieves the authenticated student's own rank summary.
+ * Endpoint: GET /api/student/leaderboard/me
+ */
+export function getStudentLeaderboardMe(authFetch) {
+  return authFetch('/api/student/leaderboard/me', { method: 'GET' });
+}
+
+/**
  * Retrieves visible sample test cases for a problem (never returns hidden tests).
  *
  * Endpoint: GET /api/problems/{id}/samples

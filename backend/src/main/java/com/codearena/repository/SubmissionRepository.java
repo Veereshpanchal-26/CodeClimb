@@ -107,4 +107,43 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
             nativeQuery = true
     )
     List<Object> findDistinctCompletedActivityDatesByUserId(@Param("userId") Long userId);
+
+    /**
+     * Aggregates per-student distinct ACCEPTED solved counts broken down by difficulty
+     * in a single query (excludes non-STUDENT roles and never loads emails, passwords, or sourceCode).
+     * Duplicate ACCEPTED submissions for the same problem are collapsed using MIN(submitted_at)
+     * so re-submissions never inflate counts or alter tie-break achievement timestamps.
+     *
+     * Row columns:
+     * [0] user_id, [1] full_name, [2] username, [3] has_photo,
+     * [4] total_solved, [5] easy_solved, [6] medium_solved, [7] hard_solved, [8] achieved_at
+     */
+    @Query(
+            value = """
+                    SELECT u.id AS user_id,
+                           u.full_name AS full_name,
+                           u.username AS username,
+                           CASE WHEN u.profile_photo_path IS NOT NULL AND u.profile_photo_path <> '' THEN 1 ELSE 0 END AS has_photo,
+                           COUNT(solved.problem_id) AS total_solved,
+                           SUM(CASE WHEN solved.difficulty = 'EASY' THEN 1 ELSE 0 END) AS easy_solved,
+                           SUM(CASE WHEN solved.difficulty = 'MEDIUM' THEN 1 ELSE 0 END) AS medium_solved,
+                           SUM(CASE WHEN solved.difficulty = 'HARD' THEN 1 ELSE 0 END) AS hard_solved,
+                           MAX(solved.first_accepted_at) AS achieved_at
+                    FROM users u
+                    LEFT JOIN (
+                        SELECT s.user_id,
+                               s.problem_id,
+                               p.difficulty,
+                               MIN(s.submitted_at) AS first_accepted_at
+                        FROM submissions s
+                        JOIN problems p ON p.id = s.problem_id
+                        WHERE s.status = 'ACCEPTED'
+                        GROUP BY s.user_id, s.problem_id, p.difficulty
+                    ) solved ON solved.user_id = u.id
+                    WHERE UPPER(u.role) = 'STUDENT'
+                    GROUP BY u.id, u.full_name, u.username, u.profile_photo_path
+                    """,
+            nativeQuery = true
+    )
+    List<Object[]> aggregateStudentLeaderboardRows();
 }

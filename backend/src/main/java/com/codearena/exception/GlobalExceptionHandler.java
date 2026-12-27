@@ -223,6 +223,8 @@ public class GlobalExceptionHandler {
             message = "Roadmap step ID must be a positive integer.";
         } else if (uri.startsWith("/api/student/activity-calendar")) {
             message = "Year must be a valid integer.";
+        } else if (uri.startsWith("/api/student/leaderboard")) {
+            message = "Pagination parameters must be valid integers.";
         } else {
             message = "Problem ID must be a positive integer.";
         }
