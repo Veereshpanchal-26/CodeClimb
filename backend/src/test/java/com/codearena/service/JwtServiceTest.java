@@ -71,11 +71,16 @@ class JwtServiceTest {
     }
 
     @Test
-    @DisplayName("JwtService rejects null or blank secrets")
-    void testRejectsNullOrBlankSecret() {
+    @DisplayName("JwtService rejects null, blank, or short (<32 byte) secrets and accepts 32-byte secrets")
+    void testRejectsNullBlankOrShortSecret() {
         assertThrows(IllegalArgumentException.class, () -> new JwtService(null, 3600000L));
         assertThrows(IllegalArgumentException.class, () -> new JwtService("", 3600000L));
         assertThrows(IllegalArgumentException.class, () -> new JwtService("   ", 3600000L));
+        assertThrows(IllegalArgumentException.class, () -> new JwtService("too-short-secret", 3600000L));
+        assertThrows(IllegalArgumentException.class, () -> new JwtService("a".repeat(31), 3600000L));
+
+        JwtService exactMin = new JwtService("b".repeat(32), 3600000L);
+        assertNotNull(exactMin.generateToken(testUser));
     }
 }
 

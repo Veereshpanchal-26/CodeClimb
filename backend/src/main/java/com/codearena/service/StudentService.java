@@ -153,8 +153,10 @@ public class StudentService {
         if (newPassword == null || newPassword.isEmpty()) {
             throw new ValidationException("New password is required.");
         }
-        if (newPassword.length() < 6) {
-            throw new ValidationException("Password must be at least 6 characters long.");
+        if (newPassword.length() < AuthService.MIN_PASSWORD_LENGTH) {
+            throw new ValidationException(
+                    "Password must be at least " + AuthService.MIN_PASSWORD_LENGTH + " characters long."
+            );
         }
         if (confirmPassword == null || confirmPassword.isEmpty()) {
             throw new ValidationException("Confirmation password is required.");

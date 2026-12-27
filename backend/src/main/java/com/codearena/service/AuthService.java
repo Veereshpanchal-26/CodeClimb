@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
+    public static final int MIN_PASSWORD_LENGTH = 8;
+
     // Regex for standard email format validation
     private static final Pattern EMAIL_PATTERN = Pattern.compile(
             "^[a-zA-Z0-9_+&*-]+(?:\\.[a-zA-Z0-9_+&*-]+)*@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}$"
@@ -187,8 +189,8 @@ public class AuthService {
         if (request.getPassword() == null || request.getPassword().isEmpty()) {
             throw new ValidationException("Password is required.");
         }
-        if (request.getPassword().length() < 6) {
-            throw new ValidationException("Password must be at least 6 characters long.");
+        if (request.getPassword().length() < MIN_PASSWORD_LENGTH) {
+            throw new ValidationException("Password must be at least " + MIN_PASSWORD_LENGTH + " characters long.");
         }
 
         // Confirm Password Match

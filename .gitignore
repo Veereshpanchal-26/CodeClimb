@@ -105,6 +105,3 @@ backups/
 *.pfx
 *.crt
 *.cer
-
-# Production-specific local configuration
-application-prod.properties

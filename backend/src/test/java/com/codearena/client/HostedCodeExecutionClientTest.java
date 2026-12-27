@@ -23,6 +23,7 @@ import java.nio.channels.UnresolvedAddressException;
 import javax.net.ssl.SSLHandshakeException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -348,7 +349,8 @@ class HostedCodeExecutionClientTest {
         CodeExecutionResponse response = unconfiguredClient.execute("python", "print(1)", "");
 
         assertEquals("INTERNAL_ERROR", response.getStatus());
-        assertTrue(response.getStderr().contains("Missing CODE_EXECUTION_API_KEY"));
+        assertTrue(response.getStderr().contains("currently unavailable"));
+        assertFalse(response.getStderr().contains("CODE_EXECUTION_API_KEY"));
         assertEquals("0 ms", response.getTime());
     }
 

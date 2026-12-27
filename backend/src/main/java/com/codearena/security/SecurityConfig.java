@@ -1,8 +1,15 @@
 package com.codearena.security;
 
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -17,74 +24,78 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * SecurityConfig
- * 
- * Configures the Spring Security filter chain for the CodeClimb platform:
- * 1. Disables CSRF (safe for stateless REST APIs using JWT tokens).
- * 2. Configures CORS to allow requests from the React frontend (http://localhost:5173).
- * 3. Enforces SessionCreationPolicy.STATELESS (no HTTP session is created or used).
- * 4. Configures route authorization:
- *    - Public: /api/auth/** (Registration & Login) and pre-flight OPTIONS requests.
- *    - Protected: All other existing and future endpoints require a valid JWT Bearer token.
+ *
+ * Configures the Spring Security filter chain for CodeClimb:
+ * 1. Disables CSRF (stateless REST API using Bearer JWT headers, not cookies).
+ * 2. Configures a single authoritative CORS source driven by CORS_ALLOWED_ORIGINS.
+ * 3. Enforces SessionCreationPolicy.STATELESS.
+ * 4. Configures route-level permissions (/api/auth/** public, /api/admin/** ADMIN only, rest authenticated).
  * 5. Registers JwtAuthenticationFilter before UsernamePasswordAuthenticationFilter.
- * 6. Customizes AuthenticationEntryPoint to return structured JSON on 401 Unauthorized.
+ * 6. Serializes 401/403 JSON responses safely via Jackson ObjectMapper.
  */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    private final JwtAuthenticationFilter jwtAuthFilter;
+    private static final ObjectMapper ERROR_OBJECT_MAPPER = new ObjectMapper();
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthFilter) {
+    private final JwtAuthenticationFilter jwtAuthFilter;
+    private final List<String> allowedOrigins;
+
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthFilter,
+            String allowedOriginsProperty
+    ) {
+        this(jwtAuthFilter, allowedOriginsProperty, false);
+    }
+
+    @Autowired
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthFilter,
+            @Value("${codeclimb.cors.allowed-origins:http://localhost:5173}") String allowedOriginsProperty,
+            @Value("${codeclimb.cors.require-https:false}") boolean requireHttpsOrigins
+    ) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.allowedOrigins = parseAndValidateAllowedOrigins(allowedOriginsProperty, requireHttpsOrigins);
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-            // 1. Disable CSRF since tokens are used instead of cookies
             .csrf(AbstractHttpConfigurer::disable)
-
-            // 2. Configure CORS
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-
-            // 3. Make session management stateless (no cookies/sessions)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
-            // 4. Configure route-level permissions
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
-
-            // 5. Handle unauthorized access attempts with clean JSON
             .exceptionHandling(exceptions -> exceptions
-                .authenticationEntryPoint((request, response, authException) -> {
-                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    response.getWriter().write(String.format(
-                        "{\"timestamp\":\"%s\",\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Authentication required. Please provide a valid Bearer token.\",\"path\":\"%s\"}",
-                        LocalDateTime.now(),
+                .authenticationEntryPoint((request, response, authException) ->
+                    writeJsonError(
+                        response,
+                        HttpServletResponse.SC_UNAUTHORIZED,
+                        "Unauthorized",
+                        "Authentication required. Please provide a valid Bearer token.",
                         request.getRequestURI()
-                    ));
-                })
-                .accessDeniedHandler((request, response, accessDeniedException) -> {
-                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    response.getWriter().write(String.format(
-                        "{\"timestamp\":\"%s\",\"status\":403,\"error\":\"Forbidden\",\"message\":\"Access denied. Admin privileges required.\",\"path\":\"%s\"}",
-                        LocalDateTime.now(),
+                    )
+                )
+                .accessDeniedHandler((request, response, accessDeniedException) ->
+                    writeJsonError(
+                        response,
+                        HttpServletResponse.SC_FORBIDDEN,
+                        "Forbidden",
+                        "Access denied. Admin privileges required.",
                         request.getRequestURI()
-                    ));
-                })
+                    )
+                )
             )
-
-            // 6. Register JWT filter before standard username/password filter
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -93,7 +104,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:5173"));
+        configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With"));
         configuration.setAllowCredentials(true);
@@ -103,5 +114,70 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/**", configuration);
         return source;
     }
-}
 
+    static List<String> parseAndValidateAllowedOrigins(String rawOrigins) {
+        return parseAndValidateAllowedOrigins(rawOrigins, false);
+    }
+
+    static List<String> parseAndValidateAllowedOrigins(String rawOrigins, boolean requireHttps) {
+        if (rawOrigins == null || rawOrigins.isBlank()) {
+            throw new IllegalStateException(
+                "CORS allowed origins (codeclimb.cors.allowed-origins / CORS_ALLOWED_ORIGINS) must not be empty."
+            );
+        }
+
+        List<String> origins = Arrays.stream(rawOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .distinct()
+                .toList();
+
+        if (origins.isEmpty()) {
+            throw new IllegalStateException(
+                "CORS allowed origins (codeclimb.cors.allowed-origins / CORS_ALLOWED_ORIGINS) must contain at least one origin."
+            );
+        }
+
+        for (String origin : origins) {
+            if (origin.contains("*")) {
+                throw new IllegalStateException(
+                    "Wildcard CORS origins are not allowed when credentials are enabled."
+                );
+            }
+            if (requireHttps) {
+                if (!origin.startsWith("https://")) {
+                    throw new IllegalStateException(
+                        "Production CORS allowed origins must use https://."
+                    );
+                }
+            } else if (!origin.startsWith("http://") && !origin.startsWith("https://")) {
+                throw new IllegalStateException(
+                    "Each CORS allowed origin must start with http:// or https://."
+                );
+            }
+        }
+
+        return origins;
+    }
+
+    private static void writeJsonError(
+            HttpServletResponse response,
+            int status,
+            String error,
+            String message,
+            String path
+    ) throws IOException {
+        response.setStatus(status);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("timestamp", LocalDateTime.now().toString());
+        payload.put("status", status);
+        payload.put("error", error);
+        payload.put("message", message);
+        payload.put("path", path != null ? path : "");
+
+        response.getWriter().write(ERROR_OBJECT_MAPPER.writeValueAsString(payload));
+    }
+}

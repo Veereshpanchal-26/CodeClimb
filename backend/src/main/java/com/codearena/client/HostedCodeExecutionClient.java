@@ -116,7 +116,7 @@ public class HostedCodeExecutionClient {
             return buildResponse(
                     STATUS_INTERNAL_ERROR,
                     "",
-                    "Code execution service is not configured. Missing CODE_EXECUTION_API_KEY.",
+                    "The code execution service is currently unavailable. Please try again later.",
                     null,
                     "0 ms",
                     null
@@ -183,7 +183,7 @@ public class HostedCodeExecutionClient {
             return buildResponse(
                     STATUS_INTERNAL_ERROR,
                     "",
-                    "The code execution provider is temporarily unavailable (HTTP " + ex.getStatusCode().value() + "). Please try again later.",
+                    "The code execution provider is temporarily unavailable. Please try again later.",
                     null,
                     "0 ms",
                     null

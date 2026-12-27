@@ -565,7 +565,7 @@ class StudentServiceTest {
         assertThrows(ValidationException.class,
                 () -> studentService.changePassword("emma_coder", new ChangePasswordRequest("oldPass1", "", "")));
         assertThrows(ValidationException.class,
-                () -> studentService.changePassword("emma_coder", new ChangePasswordRequest("oldPass1", "12345", "12345")));
+                () -> studentService.changePassword("emma_coder", new ChangePasswordRequest("oldPass1", "1234567", "1234567")));
         assertThrows(ValidationException.class,
                 () -> studentService.changePassword("emma_coder", new ChangePasswordRequest("oldPass1", "newPass1", "mismatch")));
         verifyNoInteractions(userRepository, passwordEncoder);

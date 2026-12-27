@@ -112,11 +112,11 @@ function Register({ onNavigateHome, onNavigateLogin }) {
       newErrors.username = 'Username must be 3–20 characters (letters, numbers, or underscores only)';
     }
 
-    // Password: required, min 6 chars
+    // Password: required, min 8 chars
     if (!formData.password) {
       newErrors.password = 'Password is required';
-    } else if (formData.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters long';
+    } else if (formData.password.length < 8) {
+      newErrors.password = 'Password must be at least 8 characters long';
     }
 
     // Confirm Password: required, must match
@@ -346,7 +346,7 @@ function Register({ onNavigateHome, onNavigateLogin }) {
                     id="reg-password"
                     name="password"
                     className={`form-input ${errors.password ? 'input-error' : ''}`}
-                    placeholder="Min. 6 characters"
+                    placeholder="Min. 8 characters"
                     value={formData.password}
                     onChange={handleChange}
                     disabled={isLoading}

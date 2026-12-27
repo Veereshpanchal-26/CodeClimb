@@ -22,6 +22,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
+    public static final int MIN_SECRET_BYTES = 32;
+
     private final String secret;
     private final long expirationMs;
 
@@ -31,6 +33,11 @@ public class JwtService {
     ) {
         if (secret == null || secret.isBlank()) {
             throw new IllegalArgumentException("JWT secret (jwt.secret / JWT_SECRET) must not be blank");
+        }
+        if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+            throw new IllegalArgumentException(
+                    "JWT secret (jwt.secret / JWT_SECRET) must be at least " + MIN_SECRET_BYTES + " bytes long"
+            );
         }
         this.secret = secret;
         this.expirationMs = expirationMs;

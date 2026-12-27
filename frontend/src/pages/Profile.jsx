@@ -54,8 +54,8 @@ function validatePasswordForm(currentPassword, newPassword, confirmPassword) {
 
   if (!newPassword) {
     errors.newPassword = 'New password is required.';
-  } else if (newPassword.length < 6) {
-    errors.newPassword = 'Password must be at least 6 characters long.';
+  } else if (newPassword.length < 8) {
+    errors.newPassword = 'Password must be at least 8 characters long.';
   } else if (currentPassword && newPassword === currentPassword) {
     errors.newPassword = 'New password must be different from your current password.';
   }
@@ -759,7 +759,7 @@ function Profile({ onNavigateDashboard, onNavigateProblems, onNavigateLogin }) {
                       }}
                       disabled={isChangingPassword}
                       autoComplete="new-password"
-                      minLength={6}
+                      minLength={8}
                       required
                     />
                     <button
@@ -795,7 +795,7 @@ function Profile({ onNavigateDashboard, onNavigateProblems, onNavigateLogin }) {
                       }}
                       disabled={isChangingPassword}
                       autoComplete="new-password"
-                      minLength={6}
+                      minLength={8}
                       required
                     />
                     <button
@@ -814,7 +814,7 @@ function Profile({ onNavigateDashboard, onNavigateProblems, onNavigateLogin }) {
                 </div>
               </div>
 
-              <p className="profile-photo-hint">Use at least 6 characters and choose a password different from your current one.</p>
+              <p className="profile-photo-hint">Use at least 8 characters and choose a password different from your current one.</p>
 
               <div className="profile-form-actions">
                 <button type="submit" className="btn btn-primary btn-sm" disabled={isChangingPassword}>

@@ -2,6 +2,8 @@ package com.codearena.service;
 
 import com.codearena.dto.LoginRequest;
 import com.codearena.dto.LoginResponse;
+import com.codearena.dto.RegisterRequest;
+import com.codearena.dto.UserResponse;
 import com.codearena.entity.User;
 import com.codearena.exception.InvalidCredentialsException;
 import com.codearena.exception.ValidationException;
@@ -168,6 +170,36 @@ class AuthServiceTest {
         );
 
         assertEquals("Login request cannot be empty.", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("Registration rejects passwords shorter than 8 characters and accepts 8 characters")
+    void testRegisterPasswordMinimumLength() {
+        RegisterRequest sevenChars = new RegisterRequest(
+                "Taylor Swift", "taylor@example.com", "taylor_dev", "Pass123", "Pass123"
+        );
+        ValidationException ex = assertThrows(
+                ValidationException.class,
+                () -> authService.registerStudent(sevenChars)
+        );
+        assertEquals("Password must be at least 8 characters long.", ex.getMessage());
+        verify(userRepository, never()).save(any());
+
+        RegisterRequest eightChars = new RegisterRequest(
+                "Taylor Swift", "taylor@example.com", "taylor_dev", "Pass1234", "Pass1234"
+        );
+        when(userRepository.existsByEmailIgnoreCase("taylor@example.com")).thenReturn(false);
+        when(userRepository.existsByUsernameIgnoreCase("taylor_dev")).thenReturn(false);
+        when(passwordEncoder.encode("Pass1234")).thenReturn("$2a$10$hashed8");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(55L);
+            return u;
+        });
+
+        UserResponse created = authService.registerStudent(eightChars);
+        assertEquals(55L, created.getId());
+        assertEquals("STUDENT", created.getRole());
     }
 }
 
