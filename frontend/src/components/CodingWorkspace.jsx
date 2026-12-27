@@ -8,6 +8,7 @@ import {
   runProblemSamples
 } from '../services/api';
 import WorkspacePreviousSubmissions from './WorkspacePreviousSubmissions';
+import WorkspaceProblemNotes from './WorkspaceProblemNotes';
 import BookmarkButton from './BookmarkButton';
 import { useBookmarks } from '../hooks/useBookmarks';
 import { DEFAULT_PROBLEM_TOPIC } from '../utils/problemTopics';
@@ -101,7 +102,7 @@ function CodingWorkspace({
   onNavigateDashboard,
   onNavigateSubmissionHistory
 }) {
-  const { authFetch, user, sessionKey } = useAuth();
+  const { authFetch, user, sessionKey, isAdmin } = useAuth();
   const {
     mutationError: bookmarkMutationError,
     clearMutationError: clearBookmarkMutationError
@@ -972,6 +973,19 @@ function CodingWorkspace({
                   <span className="workspace-tab-count">{problemSubmissions.length}</span>
                 )}
               </button>
+              {!isAdmin && (
+                <button
+                  type="button"
+                  role="tab"
+                  id="workspace-tab-notes"
+                  aria-selected={leftTab === 'notes'}
+                  aria-controls="workspace-tabpanel-notes"
+                  className={`workspace-left-tab${leftTab === 'notes' ? ' is-active' : ''}`}
+                  onClick={() => setLeftTab('notes')}
+                >
+                  Notes
+                </button>
+              )}
             </div>
 
             {leftTab === 'description' ? (
@@ -1075,7 +1089,7 @@ function CodingWorkspace({
 
                 <ProblemSection title="Constraints" code>{currentResult.problem.constraints}</ProblemSection>
               </div>
-            ) : (
+            ) : leftTab === 'submissions' ? (
               <div
                 role="tabpanel"
                 id="workspace-tabpanel-submissions"
@@ -1096,6 +1110,18 @@ function CodingWorkspace({
                   onLoadInEditor={handleLoadSubmissionInEditor}
                   activeProblemId={problemId}
                   onNavigateSubmissionHistory={onNavigateSubmissionHistory}
+                />
+              </div>
+            ) : (
+              <div
+                role="tabpanel"
+                id="workspace-tabpanel-notes"
+                aria-labelledby="workspace-tab-notes"
+              >
+                <WorkspaceProblemNotes
+                  authFetch={authFetch}
+                  sessionKey={sessionKey}
+                  problemId={problemId}
                 />
               </div>
             )}

@@ -383,6 +383,43 @@ export function getStudentLeaderboardMe(authFetch) {
 }
 
 /**
+ * Retrieves all private notes belonging to the authenticated student.
+ * Endpoint: GET /api/student/notes
+ */
+export function getStudentNotes(authFetch) {
+  return authFetch('/api/student/notes', { method: 'GET' });
+}
+
+/**
+ * Retrieves the authenticated student's private note for a specific problem (null on HTTP 204).
+ * Endpoint: GET /api/student/notes/{problemId}
+ */
+export function getStudentNote(authFetch, problemId) {
+  return authFetch(`/api/student/notes/${encodeURIComponent(problemId)}`, { method: 'GET' });
+}
+
+/**
+ * Creates or updates the authenticated student's private note for a problem.
+ * Endpoint: PUT /api/student/notes/{problemId}
+ */
+export function saveStudentNote(authFetch, problemId, content) {
+  return authFetch(`/api/student/notes/${encodeURIComponent(problemId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ content })
+  });
+}
+
+/**
+ * Deletes the authenticated student's private note for a problem (idempotent).
+ * Endpoint: DELETE /api/student/notes/{problemId}
+ */
+export function deleteStudentNote(authFetch, problemId) {
+  return authFetch(`/api/student/notes/${encodeURIComponent(problemId)}`, {
+    method: 'DELETE'
+  });
+}
+
+/**
  * Retrieves visible sample test cases for a problem (never returns hidden tests).
  *
  * Endpoint: GET /api/problems/{id}/samples
