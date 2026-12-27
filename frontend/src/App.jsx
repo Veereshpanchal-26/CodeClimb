@@ -13,6 +13,7 @@ import Register from './components/Register';
 import Dashboard from './components/Dashboard';
 import Problems from './components/Problems';
 import BookmarkedProblems from './components/BookmarkedProblems';
+import Roadmap from './pages/Roadmap';
 import AdminProblems from './pages/AdminProblems';
 import Profile from './pages/Profile';
 import './App.css';
@@ -101,6 +102,7 @@ function getRouteFromPath() {
   }
   if (path === '/problems' || path === '/problems/') return { view: 'problems', problemId: null, workspace: false };
   if (path === '/bookmarks' || path === '/bookmarks/') return { view: 'bookmarks', problemId: null, workspace: false };
+  if (path === '/roadmap' || path === '/roadmap/') return { view: 'roadmap', problemId: null, workspace: false };
   if (path === '/admin' || path === '/admin/') return { view: 'admin', problemId: null, workspace: false };
   if (path === '/profile' || path === '/profile/') return { view: 'profile', problemId: null, workspace: false };
   if (path === '/login') return { view: 'login', problemId: null, workspace: false };
@@ -118,6 +120,7 @@ function getPathForView(view, anchor = null) {
     profile: '/profile',
     problems: '/problems',
     bookmarks: '/bookmarks',
+    roadmap: '/roadmap',
     admin: '/admin'
   }[view] || '/';
   return view === 'home' && anchor ? `${basePath}#${encodeURIComponent(anchor)}` : basePath;
@@ -288,6 +291,19 @@ function AppContent() {
           >
             <BookmarkedProblems
               onNavigateProblem={navigateToProblem}
+              onNavigateWorkspace={navigateToWorkspace}
+              onNavigateProblems={() => navigateTo('problems')}
+              onNavigateDashboard={() => navigateTo('dashboard')}
+            />
+          </StudentRoute>
+        )}
+
+        {currentView === 'roadmap' && (
+          <StudentRoute
+            onRedirectLogin={() => navigateTo('login', null, true)}
+            onRedirectAdmin={() => navigateTo('admin', null, true)}
+          >
+            <Roadmap
               onNavigateWorkspace={navigateToWorkspace}
               onNavigateProblems={() => navigateTo('problems')}
               onNavigateDashboard={() => navigateTo('dashboard')}

@@ -140,6 +140,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
     }
 
+    @ExceptionHandler(RoadmapStepNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleRoadmapStepNotFoundException(
+            RoadmapStepNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+    }
+
     @ExceptionHandler(SubmissionNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleSubmissionNotFoundException(
             SubmissionNotFoundException ex,
@@ -201,9 +215,12 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException ex,
             HttpServletRequest request
     ) {
-        String message = request.getRequestURI().startsWith("/api/submissions/")
+        String uri = request.getRequestURI();
+        String message = uri.startsWith("/api/submissions/")
                 ? "Submission ID must be a positive integer."
-                : "Problem ID must be a positive integer.";
+                : (uri.startsWith("/api/student/roadmap/")
+                    ? "Roadmap step ID must be a positive integer."
+                    : "Problem ID must be a positive integer.");
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),

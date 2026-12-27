@@ -309,6 +309,50 @@ export function getStudentBookmarkStatus(authFetch, problemId) {
 }
 
 /**
+ * Retrieves the full DSA Learning Roadmap and progress for the authenticated student.
+ * Endpoint: GET /api/student/roadmap
+ */
+export function getStudentRoadmap(authFetch) {
+  return authFetch('/api/student/roadmap', { method: 'GET' });
+}
+
+/**
+ * Retrieves only the lightweight roadmap progress summary for the authenticated student.
+ * Endpoint: GET /api/student/roadmap/progress
+ */
+export function getStudentRoadmapProgress(authFetch) {
+  return authFetch('/api/student/roadmap/progress', { method: 'GET' });
+}
+
+/**
+ * Marks a roadmap step complete (idempotent, prerequisite-checked server-side).
+ * Endpoint: POST /api/student/roadmap/steps/{stepId}/complete
+ */
+export function completeRoadmapStep(authFetch, stepId) {
+  return authFetch(`/api/student/roadmap/steps/${encodeURIComponent(stepId)}/complete`, {
+    method: 'POST'
+  });
+}
+
+/**
+ * Unmarks a roadmap step complete (idempotent).
+ * Endpoint: DELETE /api/student/roadmap/steps/{stepId}/complete
+ */
+export function uncompleteRoadmapStep(authFetch, stepId) {
+  return authFetch(`/api/student/roadmap/steps/${encodeURIComponent(stepId)}/complete`, {
+    method: 'DELETE'
+  });
+}
+
+/**
+ * Resets all roadmap completion records for the authenticated student (idempotent).
+ * Endpoint: DELETE /api/student/roadmap/progress
+ */
+export function resetRoadmapProgress(authFetch) {
+  return authFetch('/api/student/roadmap/progress', { method: 'DELETE' });
+}
+
+/**
  * Retrieves visible sample test cases for a problem (never returns hidden tests).
  *
  * Endpoint: GET /api/problems/{id}/samples

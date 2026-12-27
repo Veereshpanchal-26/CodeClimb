@@ -77,6 +77,16 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
               {!isAdmin && (
                 <button
                   type="button"
+                  className={`btn btn-ghost btn-sm ${currentView === 'roadmap' ? 'btn-active-auth' : ''}`}
+                  onClick={() => onAuthClick('roadmap')}
+                  title="DSA Learning Roadmap"
+                >
+                  Roadmap
+                </button>
+              )}
+              {!isAdmin && (
+                <button
+                  type="button"
                   className={`btn btn-ghost btn-sm ${currentView === 'bookmarks' ? 'btn-active-auth' : ''}`}
                   onClick={() => onAuthClick('bookmarks')}
                   title="View Saved Problems"
@@ -159,6 +169,15 @@ function Navbar({ onAuthClick, onNavigateHome, currentView }) {
                     onClick={() => { setMobileMenuOpen(false); onAuthClick('profile'); }}
                   >
                     Profile
+                  </button>
+                )}
+                {!isAdmin && (
+                  <button
+                    type="button"
+                    className={`btn btn-secondary btn-full ${currentView === 'roadmap' ? 'btn-active-auth' : ''}`}
+                    onClick={() => { setMobileMenuOpen(false); onAuthClick('roadmap'); }}
+                  >
+                    Roadmap
                   </button>
                 )}
                 {!isAdmin && (
