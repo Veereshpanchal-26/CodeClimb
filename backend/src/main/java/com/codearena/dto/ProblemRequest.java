@@ -1,5 +1,6 @@
 package com.codearena.dto;
 
+import com.codearena.entity.Problem;
 import com.codearena.entity.ProblemDifficulty;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.NotBlank;
@@ -25,6 +26,10 @@ public class ProblemRequest {
     @NotNull(message = "Difficulty is required (EASY, MEDIUM, or HARD).")
     @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)
     private ProblemDifficulty difficulty;
+
+    @NotBlank(message = "Topic is required.")
+    @Size(max = 50, message = "Topic must not exceed 50 characters.")
+    private String topic;
 
     @NotBlank(message = "Description is required.")
     private String description;
@@ -57,8 +62,33 @@ public class ProblemRequest {
             String sampleOutput,
             String constraints
     ) {
+        this(
+                title,
+                difficulty,
+                Problem.DEFAULT_TOPIC,
+                description,
+                inputDescription,
+                outputDescription,
+                sampleInput,
+                sampleOutput,
+                constraints
+        );
+    }
+
+    public ProblemRequest(
+            String title,
+            ProblemDifficulty difficulty,
+            String topic,
+            String description,
+            String inputDescription,
+            String outputDescription,
+            String sampleInput,
+            String sampleOutput,
+            String constraints
+    ) {
         setTitle(title);
         setDifficulty(difficulty);
+        setTopic(topic);
         setDescription(description);
         setInputDescription(inputDescription);
         setOutputDescription(outputDescription);
@@ -81,6 +111,14 @@ public class ProblemRequest {
 
     public void setDifficulty(ProblemDifficulty difficulty) {
         this.difficulty = difficulty;
+    }
+
+    public String getTopic() {
+        return topic;
+    }
+
+    public void setTopic(String topic) {
+        this.topic = (topic != null) ? topic.trim() : null;
     }
 
     public String getDescription() {

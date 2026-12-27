@@ -13,6 +13,14 @@ public class SubmissionResponse {
     private Long executionTimeMs;
     private Long memoryKb;
     private LocalDateTime submittedAt;
+    private Integer failedTestCaseNumber;
+    private Boolean failedTestCaseIsHidden;
+    private String compileOutput;
+    private String stderr;
+    private String failedInput;
+    private String failedExpectedOutput;
+    private String failedActualOutput;
+    private String diagnosticMessage;
 
     public SubmissionResponse() {
     }
@@ -87,5 +95,69 @@ public class SubmissionResponse {
 
     public void setSubmittedAt(LocalDateTime submittedAt) {
         this.submittedAt = submittedAt;
+    }
+
+    public Integer getFailedTestCaseNumber() {
+        return failedTestCaseNumber;
+    }
+
+    public void setFailedTestCaseNumber(Integer failedTestCaseNumber) {
+        this.failedTestCaseNumber = failedTestCaseNumber;
+    }
+
+    public Boolean getFailedTestCaseIsHidden() {
+        return failedTestCaseIsHidden;
+    }
+
+    public void setFailedTestCaseIsHidden(Boolean failedTestCaseIsHidden) {
+        this.failedTestCaseIsHidden = failedTestCaseIsHidden;
+    }
+
+    public String getCompileOutput() {
+        return compileOutput;
+    }
+
+    public void setCompileOutput(String compileOutput) {
+        this.compileOutput = compileOutput;
+    }
+
+    public String getStderr() {
+        return stderr;
+    }
+
+    public void setStderr(String stderr) {
+        this.stderr = stderr;
+    }
+
+    public String getFailedInput() {
+        return failedInput;
+    }
+
+    public void setFailedInput(String failedInput) {
+        this.failedInput = failedInput;
+    }
+
+    public String getFailedExpectedOutput() {
+        return failedExpectedOutput;
+    }
+
+    public void setFailedExpectedOutput(String failedExpectedOutput) {
+        this.failedExpectedOutput = failedExpectedOutput;
+    }
+
+    public String getFailedActualOutput() {
+        return failedActualOutput;
+    }
+
+    public void setFailedActualOutput(String failedActualOutput) {
+        this.failedActualOutput = failedActualOutput;
+    }
+
+    public String getDiagnosticMessage() {
+        return diagnosticMessage;
+    }
+
+    public void setDiagnosticMessage(String diagnosticMessage) {
+        this.diagnosticMessage = diagnosticMessage;
     }
 }

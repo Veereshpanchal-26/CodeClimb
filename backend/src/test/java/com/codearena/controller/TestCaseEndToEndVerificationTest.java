@@ -16,6 +16,7 @@ import com.codearena.security.SecurityConfig;
 import com.codearena.service.CodeExecutionService;
 import com.codearena.service.JwtService;
 import com.codearena.service.ProblemService;
+import com.codearena.service.SampleExecutionService;
 import com.codearena.service.SubmissionService;
 import com.codearena.service.TestCaseService;
 import java.time.LocalDateTime;
@@ -78,6 +79,9 @@ class TestCaseEndToEndVerificationTest {
 
     @MockitoBean
     private ProblemService problemService;
+
+    @MockitoBean
+    private SampleExecutionService sampleExecutionService;
 
     @MockitoBean
     private SubmissionService submissionService;

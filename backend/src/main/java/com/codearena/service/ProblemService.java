@@ -2,6 +2,7 @@ package com.codearena.service;
 
 import com.codearena.dto.ProblemRequest;
 import com.codearena.dto.ProblemResponse;
+import com.codearena.dto.SampleTestCaseResponse;
 import com.codearena.entity.Problem;
 import com.codearena.exception.ConflictException;
 import com.codearena.exception.DuplicateResourceException;
@@ -54,6 +55,18 @@ public class ProblemService {
         return ProblemResponse.fromEntity(problem);
     }
 
+    @Transactional(readOnly = true)
+    public List<SampleTestCaseResponse> getSampleTestCases(Long problemId) {
+        if (problemId == null || problemId <= 0) {
+            throw new ValidationException("Problem ID must be a positive integer.");
+        }
+        problemRepository.findById(problemId)
+                .orElseThrow(() -> new ProblemNotFoundException(problemId));
+        return testCaseRepository.findAllByProblemIdAndHiddenFalseOrderBySortOrderAscIdAsc(problemId).stream()
+                .map(SampleTestCaseResponse::fromEntity)
+                .toList();
+    }
+
     /**
      * Creates a new problem from a validated request payload.
      * Enforces case-insensitive title uniqueness.
@@ -77,9 +90,12 @@ public class ProblemService {
             throw new DuplicateResourceException("A problem with the title '" + trimmedTitle + "' already exists.");
         }
 
+        String canonicalTopic = resolveAndValidateTopic(request.getTopic());
+
         Problem problem = new Problem();
         problem.setTitle(trimmedTitle);
         problem.setDifficulty(request.getDifficulty());
+        problem.setTopic(canonicalTopic);
         problem.setDescription(request.getDescription());
         problem.setInputDescription(request.getInputDescription());
         problem.setOutputDescription(request.getOutputDescription());
@@ -122,8 +138,11 @@ public class ProblemService {
             throw new DuplicateResourceException("A problem with the title '" + trimmedTitle + "' already exists.");
         }
 
+        String canonicalTopic = resolveAndValidateTopic(request.getTopic());
+
         problem.setTitle(trimmedTitle);
         problem.setDifficulty(request.getDifficulty());
+        problem.setTopic(canonicalTopic);
         problem.setDescription(request.getDescription());
         problem.setInputDescription(request.getInputDescription());
         problem.setOutputDescription(request.getOutputDescription());
@@ -160,5 +179,21 @@ public class ProblemService {
         // Safe cleanup: delete associated test cases first, then delete the problem entity
         testCaseRepository.deleteAllByProblemId(id);
         problemRepository.delete(problem);
+    }
+
+    private String resolveAndValidateTopic(String rawTopic) {
+        if (rawTopic == null || rawTopic.trim().isEmpty()) {
+            throw new ValidationException("Topic is required.");
+        }
+        String trimmed = rawTopic.trim();
+        if (trimmed.length() > 50) {
+            throw new ValidationException("Topic must not exceed 50 characters.");
+        }
+        for (String allowed : Problem.ALLOWED_TOPICS) {
+            if (allowed.equalsIgnoreCase(trimmed)) {
+                return allowed;
+            }
+        }
+        throw new ValidationException("Invalid topic. Allowed topics are: " + String.join(", ", Problem.ALLOWED_TOPICS) + ".");
     }
 }

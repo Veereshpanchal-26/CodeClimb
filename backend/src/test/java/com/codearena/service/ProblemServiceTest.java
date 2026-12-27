@@ -2,8 +2,10 @@ package com.codearena.service;
 
 import com.codearena.dto.ProblemRequest;
 import com.codearena.dto.ProblemResponse;
+import com.codearena.dto.SampleTestCaseResponse;
 import com.codearena.entity.Problem;
 import com.codearena.entity.ProblemDifficulty;
+import com.codearena.entity.TestCase;
 import com.codearena.exception.ConflictException;
 import com.codearena.exception.DuplicateResourceException;
 import com.codearena.exception.ProblemNotFoundException;
@@ -52,6 +54,7 @@ class ProblemServiceTest {
         assertEquals(1, results.size());
         assertEquals(4L, results.getFirst().getId());
         assertEquals("Medium", results.getFirst().getDifficulty());
+        assertEquals("Mathematics", results.getFirst().getTopic());
         assertEquals("Read input", results.getFirst().getInputDescription());
         assertEquals("Return output", results.getFirst().getOutputDescription());
         assertEquals("2", results.getFirst().getSampleInput());
@@ -112,6 +115,7 @@ class ProblemServiceTest {
         assertEquals(10L, response.getId());
         assertEquals("Two Sum", response.getTitle());
         assertEquals("Easy", response.getDifficulty());
+        assertEquals("Fundamentals", response.getTopic());
         assertEquals("Description of Two Sum.", response.getDescription());
         assertEquals(LocalDateTime.of(2026, 3, 1, 10, 0), response.getCreatedAt());
 
@@ -156,6 +160,7 @@ class ProblemServiceTest {
         ProblemRequest updateRequest = new ProblemRequest(
                 "Updated Problem Title",
                 ProblemDifficulty.HARD,
+                "Dynamic Programming",
                 "Updated description.",
                 "New input description.",
                 "New output description.",
@@ -173,12 +178,14 @@ class ProblemServiceTest {
         assertEquals(5L, response.getId());
         assertEquals("Updated Problem Title", response.getTitle());
         assertEquals("Hard", response.getDifficulty());
+        assertEquals("Dynamic Programming", response.getTopic());
         assertEquals("Updated description.", response.getDescription());
         assertEquals(originalCreatedAt, response.getCreatedAt());
 
         verify(problemRepository).save(existing);
         assertEquals("Updated Problem Title", existing.getTitle());
         assertEquals(ProblemDifficulty.HARD, existing.getDifficulty());
+        assertEquals("Dynamic Programming", existing.getTopic());
     }
 
     @Test
@@ -293,12 +300,123 @@ class ProblemServiceTest {
         assertThrows(ValidationException.class, () -> problemService.deleteProblem(null));
     }
 
+    @Test
+    @DisplayName("createProblem canonicalizes topic casing and rejects unsupported topics")
+    void createProblemValidatesAndCanonicalizesTopic() {
+        ProblemRequest validLower = new ProblemRequest(
+                "Valid Anagram",
+                ProblemDifficulty.EASY,
+                "strings",
+                "Check if two strings are anagrams.",
+                "Two lines",
+                "true/false",
+                "anagram\nnagaram",
+                "true",
+                "1 <= |s| <= 10^5"
+        );
+        when(problemRepository.existsByTitleIgnoreCase("Valid Anagram")).thenReturn(false);
+        when(problemRepository.save(any(Problem.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProblemResponse created = problemService.createProblem(validLower);
+        assertEquals("Strings", created.getTopic());
+
+        ProblemRequest invalidTopic = new ProblemRequest(
+                "Mystery Problem",
+                ProblemDifficulty.EASY,
+                "UnsupportedTopic",
+                "Desc",
+                "In",
+                "Out",
+                "1",
+                "1",
+                "None"
+        );
+        when(problemRepository.existsByTitleIgnoreCase("Mystery Problem")).thenReturn(false);
+        assertThrows(ValidationException.class, () -> problemService.createProblem(invalidTopic));
+    }
+
+    @Test
+    @DisplayName("getSampleTestCases returns only visible test cases in sortOrder/id order without hidden field")
+    void getSampleTestCasesReturnsVisibleOrderedSamples() {
+        Problem existing = createProblem(11L, ProblemDifficulty.MEDIUM);
+        TestCase first = new TestCase();
+        first.setId(21L);
+        first.setProblemId(11L);
+        first.setSortOrder(1);
+        first.setInputData("4\n2 7 11 15\n9");
+        first.setExpectedOutput("0 1");
+        first.setHidden(false);
+
+        TestCase second = new TestCase();
+        second.setId(22L);
+        second.setProblemId(11L);
+        second.setSortOrder(2);
+        second.setInputData("3\n3 2 4\n6");
+        second.setExpectedOutput("1 2");
+        second.setHidden(false);
+
+        when(problemRepository.findById(11L)).thenReturn(Optional.of(existing));
+        when(testCaseRepository.findAllByProblemIdAndHiddenFalseOrderBySortOrderAscIdAsc(11L))
+                .thenReturn(List.of(first, second));
+
+        List<SampleTestCaseResponse> samples = problemService.getSampleTestCases(11L);
+
+        assertEquals(2, samples.size());
+        assertEquals(21L, samples.get(0).getId());
+        assertEquals(1, samples.get(0).getSortOrder());
+        assertEquals("4\n2 7 11 15\n9", samples.get(0).getInputData());
+        assertEquals("0 1", samples.get(0).getExpectedOutput());
+        assertEquals(22L, samples.get(1).getId());
+        assertEquals(2, samples.get(1).getSortOrder());
+        verify(testCaseRepository).findAllByProblemIdAndHiddenFalseOrderBySortOrderAscIdAsc(11L);
+    }
+
+    @Test
+    @DisplayName("getSampleTestCases returns empty list when problem exists with no visible test cases")
+    void getSampleTestCasesReturnsEmptyListWhenNoneVisible() {
+        Problem existing = createProblem(12L, ProblemDifficulty.EASY);
+        when(problemRepository.findById(12L)).thenReturn(Optional.of(existing));
+        when(testCaseRepository.findAllByProblemIdAndHiddenFalseOrderBySortOrderAscIdAsc(12L))
+                .thenReturn(List.of());
+
+        List<SampleTestCaseResponse> samples = problemService.getSampleTestCases(12L);
+
+        assertTrue(samples.isEmpty());
+    }
+
+    @Test
+    @DisplayName("getSampleTestCases rejects invalid IDs and throws 404 exception when problem missing")
+    void getSampleTestCasesValidatesAndThrowsWhenMissing() {
+        assertThrows(ValidationException.class, () -> problemService.getSampleTestCases(0L));
+        assertThrows(ValidationException.class, () -> problemService.getSampleTestCases(-5L));
+        verifyNoInteractions(testCaseRepository);
+
+        when(problemRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(ProblemNotFoundException.class, () -> problemService.getSampleTestCases(999L));
+        verifyNoInteractions(testCaseRepository);
+    }
+
+    @Test
+    @DisplayName("SampleTestCaseResponse refuses to map a hidden test case")
+    void sampleDtoRejectsHiddenTestCase() {
+        TestCase hidden = new TestCase();
+        hidden.setId(99L);
+        hidden.setProblemId(11L);
+        hidden.setSortOrder(3);
+        hidden.setInputData("secret");
+        hidden.setExpectedOutput("secret_out");
+        hidden.setHidden(true);
+
+        assertThrows(IllegalArgumentException.class, () -> SampleTestCaseResponse.fromEntity(hidden));
+    }
+
     private Problem createProblem(Long id, ProblemDifficulty difficulty) {
         Problem problem = new Problem();
         problem.setId(id);
         problem.setTitle("Find a result");
         problem.setDescription("Find a result.");
         problem.setDifficulty(difficulty);
+        problem.setTopic("Mathematics");
         problem.setInputDescription("Read input");
         problem.setOutputDescription("Return output");
         problem.setSampleInput("2");

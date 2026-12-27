@@ -9,6 +9,7 @@ public class ProblemResponse {
     private String title;
     private String description;
     private String difficulty;
+    private String topic;
     private String inputDescription;
     private String outputDescription;
     private String sampleInput;
@@ -24,6 +25,7 @@ public class ProblemResponse {
             String title,
             String description,
             String difficulty,
+            String topic,
             String inputDescription,
             String outputDescription,
             String sampleInput,
@@ -35,6 +37,7 @@ public class ProblemResponse {
         this.title = title;
         this.description = description;
         this.difficulty = difficulty;
+        this.topic = topic;
         this.inputDescription = inputDescription;
         this.outputDescription = outputDescription;
         this.sampleInput = sampleInput;
@@ -44,11 +47,15 @@ public class ProblemResponse {
     }
 
     public static ProblemResponse fromEntity(Problem problem) {
+        String topic = (problem.getTopic() != null && !problem.getTopic().isBlank())
+                ? problem.getTopic()
+                : Problem.DEFAULT_TOPIC;
         return new ProblemResponse(
                 problem.getId(),
                 problem.getTitle(),
                 problem.getDescription(),
                 problem.getDifficulty().getDisplayName(),
+                topic,
                 problem.getInputDescription(),
                 problem.getOutputDescription(),
                 problem.getSampleInput(),
@@ -72,6 +79,10 @@ public class ProblemResponse {
 
     public String getDifficulty() {
         return difficulty;
+    }
+
+    public String getTopic() {
+        return topic;
     }
 
     public String getInputDescription() {

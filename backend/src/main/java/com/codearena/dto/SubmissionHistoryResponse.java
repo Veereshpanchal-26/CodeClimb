@@ -7,6 +7,8 @@ public class SubmissionHistoryResponse {
     private Long id;
     private Long problemId;
     private String problemTitle;
+    private String difficulty;
+    private String topic;
     private String language;
     private String status;
     private Integer totalTestCases;
@@ -40,6 +42,22 @@ public class SubmissionHistoryResponse {
 
     public void setProblemTitle(String problemTitle) {
         this.problemTitle = problemTitle;
+    }
+
+    public String getDifficulty() {
+        return difficulty;
+    }
+
+    public void setDifficulty(String difficulty) {
+        this.difficulty = difficulty;
+    }
+
+    public String getTopic() {
+        return topic;
+    }
+
+    public void setTopic(String topic) {
+        this.topic = topic;
     }
 
     public String getLanguage() {

@@ -10,10 +10,28 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "problems")
 public class Problem {
+
+    public static final String DEFAULT_TOPIC = "Fundamentals";
+
+    public static final List<String> ALLOWED_TOPICS = List.of(
+            "Fundamentals",
+            "Mathematics",
+            "Arrays",
+            "Strings",
+            "Hashing",
+            "Searching",
+            "Sorting",
+            "Stacks & Queues",
+            "Recursion",
+            "Dynamic Programming",
+            "Graphs",
+            "Matrices"
+    );
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -28,6 +46,9 @@ public class Problem {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private ProblemDifficulty difficulty;
+
+    @Column(nullable = false, length = 50)
+    private String topic = DEFAULT_TOPIC;
 
     @Column(name = "input_description", nullable = false, columnDefinition = "LONGTEXT")
     private String inputDescription;
@@ -54,6 +75,9 @@ public class Problem {
     protected void onCreate() {
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
+        }
+        if (topic == null || topic.isBlank()) {
+            topic = DEFAULT_TOPIC;
         }
     }
 
@@ -87,6 +111,14 @@ public class Problem {
 
     public void setDifficulty(ProblemDifficulty difficulty) {
         this.difficulty = difficulty;
+    }
+
+    public String getTopic() {
+        return topic;
+    }
+
+    public void setTopic(String topic) {
+        this.topic = topic;
     }
 
     public String getInputDescription() {

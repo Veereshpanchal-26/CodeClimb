@@ -104,6 +104,36 @@ class ProblemRequestTest {
     }
 
     @Test
+    @DisplayName("Blank, null, or oversized topic fails validation")
+    void testInvalidTopicFails() {
+        ProblemRequest request = createValidRequest();
+
+        request.setTopic("");
+        assertTrue(validator.validate(request).stream().anyMatch(v -> v.getPropertyPath().toString().equals("topic")));
+
+        request.setTopic("   ");
+        assertTrue(validator.validate(request).stream().anyMatch(v -> v.getPropertyPath().toString().equals("topic")));
+
+        request.setTopic(null);
+        assertTrue(validator.validate(request).stream().anyMatch(v -> v.getPropertyPath().toString().equals("topic")));
+
+        request.setTopic("T".repeat(51));
+        assertTrue(validator.validate(request).stream().anyMatch(v ->
+                v.getPropertyPath().toString().equals("topic") && v.getMessage().contains("50 characters")));
+    }
+
+    @Test
+    @DisplayName("Topic trims surrounding whitespace and defaults safely in 8-arg constructor")
+    void testTopicTrimmingAndDefaultCompatibility() {
+        ProblemRequest request = new ProblemRequest();
+        request.setTopic("  Arrays  ");
+        assertEquals("Arrays", request.getTopic());
+
+        ProblemRequest legacy = createValidRequest();
+        assertEquals("Fundamentals", legacy.getTopic());
+    }
+
+    @Test
     @DisplayName("Blank description fails validation")
     void testBlankDescriptionFails() {
         ProblemRequest request = createValidRequest();

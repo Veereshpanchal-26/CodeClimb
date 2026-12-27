@@ -13,6 +13,7 @@ import com.codearena.security.JwtAuthenticationFilter;
 import com.codearena.security.SecurityConfig;
 import com.codearena.service.JwtService;
 import com.codearena.service.ProblemService;
+import com.codearena.service.SampleExecutionService;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +54,9 @@ class AdminProblemControllerSecurityTest {
     @MockitoBean
     private ProblemService problemService;
 
+    @MockitoBean
+    private SampleExecutionService sampleExecutionService;
+
     private User adminUser;
     private User studentUser;
     private String adminToken;
@@ -82,6 +86,7 @@ class AdminProblemControllerSecurityTest {
             {
                 "title": "%s",
                 "difficulty": "%s",
+                "topic": "Arrays",
                 "description": "Description of %s.",
                 "inputDescription": "Input format description.",
                 "outputDescription": "Output format description.",
@@ -97,6 +102,7 @@ class AdminProblemControllerSecurityTest {
         p.setId(id);
         p.setTitle(title);
         p.setDifficulty(difficulty);
+        p.setTopic("Arrays");
         p.setDescription("Description of " + title + ".");
         p.setInputDescription("Input format description.");
         p.setOutputDescription("Output format description.");
@@ -121,7 +127,8 @@ class AdminProblemControllerSecurityTest {
                 .andExpect(header().string("Location", "/api/problems/10"))
                 .andExpect(jsonPath("$.id").value(10))
                 .andExpect(jsonPath("$.title").value("Two Sum"))
-                .andExpect(jsonPath("$.difficulty").value("Easy"));
+                .andExpect(jsonPath("$.difficulty").value("Easy"))
+                .andExpect(jsonPath("$.topic").value("Arrays"));
 
         verify(problemService).createProblem(any(ProblemRequest.class));
     }
@@ -139,7 +146,8 @@ class AdminProblemControllerSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(10))
                 .andExpect(jsonPath("$.title").value("Two Sum Updated"))
-                .andExpect(jsonPath("$.difficulty").value("Medium"));
+                .andExpect(jsonPath("$.difficulty").value("Medium"))
+                .andExpect(jsonPath("$.topic").value("Arrays"));
 
         verify(problemService).updateProblem(eq(10L), any(ProblemRequest.class));
     }

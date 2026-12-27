@@ -18,6 +18,7 @@ import com.codearena.repository.ProblemRepository;
 import com.codearena.repository.SubmissionRepository;
 import com.codearena.repository.TestCaseRepository;
 import com.codearena.repository.UserRepository;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,6 +36,8 @@ public class SubmissionService {
 
     private static final Logger log = LoggerFactory.getLogger(SubmissionService.class);
     private static final Pattern RUNTIME_MILLIS_PATTERN = Pattern.compile("^(\\d+) ms$");
+    static final int MAX_COMPILE_OUTPUT_BYTES = 8 * 1024;
+    static final int MAX_DIAGNOSTIC_FIELD_BYTES = 4 * 1024;
 
     private final UserRepository userRepository;
     private final ProblemRepository problemRepository;
@@ -69,11 +72,11 @@ public class SubmissionService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        Map<Long, String> problemTitles = problemRepository.findAllById(problemIds).stream()
-                .collect(Collectors.toMap(Problem::getId, Problem::getTitle));
+        Map<Long, Problem> problemsById = problemRepository.findAllById(problemIds).stream()
+                .collect(Collectors.toMap(Problem::getId, problem -> problem, (p1, p2) -> p1));
 
         return submissions.stream()
-                .map(submission -> toHistoryResponse(submission, problemTitles))
+                .map(submission -> toHistoryResponse(submission, problemsById))
                 .toList();
     }
 
@@ -83,11 +86,9 @@ public class SubmissionService {
                 .filter(candidate -> student.getId().equals(candidate.getUserId()))
                 .orElseThrow(() -> new SubmissionNotFoundException(submissionId));
 
-        String problemTitle = problemRepository.findById(submission.getProblemId())
-                .map(Problem::getTitle)
-                .orElseGet(() -> problemTitleFallback(submission.getProblemId()));
+        Problem problem = problemRepository.findById(submission.getProblemId()).orElse(null);
         SubmissionDetailResponse response = new SubmissionDetailResponse();
-        populateHistoryResponse(response, submission, problemTitle);
+        populateHistoryResponse(response, submission, problem);
         response.setSourceCode(submission.getSourceCode());
         return response;
     }
@@ -129,9 +130,11 @@ public class SubmissionService {
         long executionTimeMs = 0L;
         Long peakMemoryKb = null;
         String finalStatus = "ACCEPTED";
+        SubmissionDiagnostics diagnostics = SubmissionDiagnostics.NONE;
 
         try {
             for (TestCase testCase : testCases) {
+                int testCaseNumber = passedTestCases + 1;
                 CodeExecutionRequest executionRequest = new CodeExecutionRequest();
                 executionRequest.setSourceCode(request.getSourceCode());
                 executionRequest.setLanguage(request.getLanguage());
@@ -149,6 +152,7 @@ public class SubmissionService {
                     if (!normalizeOutput(executionResponse.getStdout())
                             .equals(normalizeOutput(testCase.getExpectedOutput()))) {
                         finalStatus = "WRONG_ANSWER";
+                        diagnostics = buildWrongAnswerDiagnostics(testCase, testCaseNumber, executionResponse.getStdout());
                         break;
                     }
                     passedTestCases++;
@@ -166,6 +170,7 @@ public class SubmissionService {
                 }
 
                 finalStatus = mapExecutionStatus(executionStatus);
+                diagnostics = buildFailureDiagnostics(finalStatus, testCase, testCaseNumber, executionResponse);
                 if ("SERVER_ERROR".equals(finalStatus)) {
                     log.warn("Submission {} received unexpected execution status {}.",
                             submission.getId(), executionStatus);
@@ -174,14 +179,16 @@ public class SubmissionService {
             }
         } catch (ValidationException ex) {
             log.warn("Submission {} execution was rejected: {}", submission.getId(), ex.getMessage());
-            persistFinalStatus(submission, "SERVER_ERROR", passedTestCases, executionTimeMs, peakMemoryKb);
+            persistFinalStatus(submission, "SERVER_ERROR", passedTestCases, executionTimeMs, peakMemoryKb,
+                    infrastructureDiagnostics("SERVER_ERROR"));
             throw ex;
         } catch (RuntimeException ex) {
             log.error("Unexpected failure while executing submission {}.", submission.getId(), ex);
             finalStatus = "SERVER_ERROR";
+            diagnostics = infrastructureDiagnostics(finalStatus);
         }
 
-        return persistFinalStatus(submission, finalStatus, passedTestCases, executionTimeMs, peakMemoryKb);
+        return persistFinalStatus(submission, finalStatus, passedTestCases, executionTimeMs, peakMemoryKb, diagnostics);
     }
 
     private User requireStudent(String authenticatedUsername) {
@@ -198,25 +205,37 @@ public class SubmissionService {
 
     private SubmissionHistoryResponse toHistoryResponse(
             Submission submission,
-            Map<Long, String> problemTitles
+            Map<Long, Problem> problemsById
     ) {
         SubmissionHistoryResponse response = new SubmissionHistoryResponse();
-        String problemTitle = problemTitles.getOrDefault(
-                submission.getProblemId(),
-                problemTitleFallback(submission.getProblemId())
-        );
-        populateHistoryResponse(response, submission, problemTitle);
+        Problem problem = problemsById.get(submission.getProblemId());
+        populateHistoryResponse(response, submission, problem);
         return response;
     }
 
     private void populateHistoryResponse(
             SubmissionHistoryResponse response,
             Submission submission,
-            String problemTitle
+            Problem problem
     ) {
+        String problemTitle = (problem != null && problem.getTitle() != null && !problem.getTitle().isBlank())
+                ? problem.getTitle()
+                : problemTitleFallback(submission.getProblemId());
+        String difficulty = (problem != null && problem.getDifficulty() != null)
+                ? problem.getDifficulty().getDisplayName()
+                : null;
+        String topic = null;
+        if (problem != null) {
+            topic = (problem.getTopic() != null && !problem.getTopic().isBlank())
+                    ? problem.getTopic()
+                    : Problem.DEFAULT_TOPIC;
+        }
+
         response.setId(submission.getId());
         response.setProblemId(submission.getProblemId());
         response.setProblemTitle(problemTitle);
+        response.setDifficulty(difficulty);
+        response.setTopic(topic);
         response.setLanguage(submission.getLanguage());
         response.setStatus(submission.getStatus());
         response.setTotalTestCases(submission.getTotalTestCases());
@@ -325,7 +344,12 @@ public class SubmissionService {
     }
 
     private SubmissionResponse persistFinalStatus(
-            Submission submission, String status, int passedTestCases, long executionTimeMs, Long memoryKb
+            Submission submission,
+            String status,
+            int passedTestCases,
+            long executionTimeMs,
+            Long memoryKb,
+            SubmissionDiagnostics diagnostics
     ) {
         submission.setStatus(status);
         submission.setPassedTestCases(passedTestCases);
@@ -343,6 +367,142 @@ public class SubmissionService {
         response.setExecutionTimeMs(savedSubmission.getExecutionTimeMs());
         response.setMemoryKb(savedSubmission.getMemoryKb());
         response.setSubmittedAt(savedSubmission.getSubmittedAt());
+
+        if (diagnostics != null) {
+            response.setFailedTestCaseNumber(diagnostics.failedTestCaseNumber());
+            response.setFailedTestCaseIsHidden(diagnostics.failedTestCaseIsHidden());
+            response.setCompileOutput(diagnostics.compileOutput());
+            response.setStderr(diagnostics.stderr());
+            response.setFailedInput(diagnostics.failedInput());
+            response.setFailedExpectedOutput(diagnostics.failedExpectedOutput());
+            response.setFailedActualOutput(diagnostics.failedActualOutput());
+            response.setDiagnosticMessage(diagnostics.diagnosticMessage());
+        }
         return response;
+    }
+
+    private SubmissionDiagnostics buildWrongAnswerDiagnostics(
+            TestCase testCase, int testCaseNumber, String actualOutput
+    ) {
+        if (testCase.isHidden()) {
+            return new SubmissionDiagnostics(
+                    testCaseNumber,
+                    true,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    "Wrong answer on hidden test case " + testCaseNumber + "."
+            );
+        }
+        return new SubmissionDiagnostics(
+                testCaseNumber,
+                false,
+                null,
+                null,
+                truncateUtf8(testCase.getInputData(), MAX_DIAGNOSTIC_FIELD_BYTES, true),
+                truncateUtf8(testCase.getExpectedOutput(), MAX_DIAGNOSTIC_FIELD_BYTES, true),
+                truncateUtf8(actualOutput, MAX_DIAGNOSTIC_FIELD_BYTES, true),
+                "Output did not match expected output on sample test case " + testCaseNumber + "."
+        );
+    }
+
+    private SubmissionDiagnostics buildFailureDiagnostics(
+            String finalStatus,
+            TestCase testCase,
+            int testCaseNumber,
+            CodeExecutionResponse executionResponse
+    ) {
+        return switch (finalStatus) {
+            case "COMPILATION_ERROR" -> new SubmissionDiagnostics(
+                    null,
+                    null,
+                    truncateUtf8(executionResponse.getCompileOutput(), MAX_COMPILE_OUTPUT_BYTES, false),
+                    null,
+                    null,
+                    null,
+                    null,
+                    "Compilation failed. Review the compiler output and try again."
+            );
+            case "RUNTIME_ERROR" -> {
+                if (testCase.isHidden()) {
+                    yield new SubmissionDiagnostics(
+                            testCaseNumber,
+                            true,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            "Runtime error on hidden test case " + testCaseNumber + "."
+                    );
+                }
+                yield new SubmissionDiagnostics(
+                        testCaseNumber,
+                        false,
+                        null,
+                        truncateUtf8(executionResponse.getStderr(), MAX_DIAGNOSTIC_FIELD_BYTES, false),
+                        null,
+                        null,
+                        null,
+                        "Runtime error on sample test case " + testCaseNumber + "."
+                );
+            }
+            case "TIME_LIMIT_EXCEEDED" -> new SubmissionDiagnostics(
+                    testCaseNumber,
+                    testCase.isHidden(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    testCase.isHidden()
+                            ? "Time limit exceeded on hidden test case " + testCaseNumber + "."
+                            : "Time limit exceeded on sample test case " + testCaseNumber + "."
+            );
+            default -> infrastructureDiagnostics(finalStatus);
+        };
+    }
+
+    private SubmissionDiagnostics infrastructureDiagnostics(String finalStatus) {
+        String message = switch (finalStatus) {
+            case "SERVER_BUSY" -> "The code execution service is currently busy. Please wait a moment and try again.";
+            case "MISSING_TOOLCHAIN" -> "The selected programming language runtime is currently unavailable.";
+            default -> "The code execution service encountered an unexpected error. Please try again later.";
+        };
+        return new SubmissionDiagnostics(null, null, null, null, null, null, null, message);
+    }
+
+    private static String truncateUtf8(String value, int maxBytes, boolean preserveEmpty) {
+        if (value == null) {
+            return preserveEmpty ? "" : null;
+        }
+        if (value.isEmpty()) {
+            return preserveEmpty ? "" : null;
+        }
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length <= maxBytes) {
+            return value;
+        }
+        int end = maxBytes;
+        while (end > 0 && (bytes[end] & 0xC0) == 0x80) {
+            end--;
+        }
+        return new String(bytes, 0, end, StandardCharsets.UTF_8);
+    }
+
+    private record SubmissionDiagnostics(
+            Integer failedTestCaseNumber,
+            Boolean failedTestCaseIsHidden,
+            String compileOutput,
+            String stderr,
+            String failedInput,
+            String failedExpectedOutput,
+            String failedActualOutput,
+            String diagnosticMessage
+    ) {
+        private static final SubmissionDiagnostics NONE =
+                new SubmissionDiagnostics(null, null, null, null, null, null, null, null);
     }
 }

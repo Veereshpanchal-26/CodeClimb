@@ -7,6 +7,7 @@ import com.codearena.dto.SubmissionHistoryResponse;
 import com.codearena.dto.SubmissionRequest;
 import com.codearena.dto.SubmissionResponse;
 import com.codearena.entity.Problem;
+import com.codearena.entity.ProblemDifficulty;
 import com.codearena.entity.Submission;
 import com.codearena.entity.TestCase;
 import com.codearena.entity.User;
@@ -27,8 +28,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.nio.charset.StandardCharsets;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -70,6 +76,8 @@ class SubmissionServiceTest {
         Problem problem = new Problem();
         problem.setId(8L);
         problem.setTitle("Array Challenge");
+        problem.setDifficulty(ProblemDifficulty.MEDIUM);
+        problem.setTopic("Arrays");
         when(userRepository.findByUsernameIgnoreCase("student_one")).thenReturn(Optional.of(student));
         when(submissionRepository.findAllByUserIdOrderBySubmittedAtDescIdDesc(12L))
                 .thenReturn(List.of(submission));
@@ -80,7 +88,37 @@ class SubmissionServiceTest {
         assertEquals(1, history.size());
         assertEquals(31L, history.get(0).getId());
         assertEquals("Array Challenge", history.get(0).getProblemTitle());
+        assertEquals("Medium", history.get(0).getDifficulty());
+        assertEquals("Arrays", history.get(0).getTopic());
         verify(submissionRepository).findAllByUserIdOrderBySubmittedAtDescIdDesc(12L);
+        verify(problemRepository, times(1)).findAllById(List.of(8L));
+    }
+
+    @Test
+    void historyHandlesMissingProblemAndNullMetadataSafely() {
+        Submission missingProblemSub = submission(41L, 12L, 999L);
+        Submission blankTopicSub = submission(42L, 12L, 8L);
+        Problem partialProblem = new Problem();
+        partialProblem.setId(8L);
+        partialProblem.setTitle("Fallback Topic Problem");
+        partialProblem.setDifficulty(null);
+        partialProblem.setTopic("   ");
+
+        when(userRepository.findByUsernameIgnoreCase("student_one")).thenReturn(Optional.of(student));
+        when(submissionRepository.findAllByUserIdOrderBySubmittedAtDescIdDesc(12L))
+                .thenReturn(List.of(missingProblemSub, blankTopicSub));
+        when(problemRepository.findAllById(List.of(999L, 8L))).thenReturn(List.of(partialProblem));
+
+        List<SubmissionHistoryResponse> history = submissionService.getSubmissionHistory("student_one");
+
+        assertEquals(2, history.size());
+        assertEquals("Problem #999", history.get(0).getProblemTitle());
+        assertNull(history.get(0).getDifficulty());
+        assertNull(history.get(0).getTopic());
+
+        assertEquals("Fallback Topic Problem", history.get(1).getProblemTitle());
+        assertNull(history.get(1).getDifficulty());
+        assertEquals(Problem.DEFAULT_TOPIC, history.get(1).getTopic());
     }
 
     @Test
@@ -103,6 +141,8 @@ class SubmissionServiceTest {
         Problem problem = new Problem();
         problem.setId(8L);
         problem.setTitle("Array Challenge");
+        problem.setDifficulty(ProblemDifficulty.HARD);
+        problem.setTopic("Dynamic Programming");
         when(userRepository.findByUsernameIgnoreCase("student_one")).thenReturn(Optional.of(student));
         when(submissionRepository.findById(31L)).thenReturn(Optional.of(submission));
         when(problemRepository.findById(8L)).thenReturn(Optional.of(problem));
@@ -111,6 +151,8 @@ class SubmissionServiceTest {
 
         assertEquals("class Solution {}", details.getSourceCode());
         assertEquals("Array Challenge", details.getProblemTitle());
+        assertEquals("Hard", details.getDifficulty());
+        assertEquals("Dynamic Programming", details.getTopic());
         assertEquals(31L, details.getId());
     }
 
@@ -481,6 +523,164 @@ class SubmissionServiceTest {
 
         assertEquals("This problem does not have any test cases configured.", ex.getMessage());
         verifyNoInteractions(submissionRepository, codeExecutionService);
+    }
+
+    @Test
+    void compilationErrorReturnsBoundedCompileOutputAndNoTestData() {
+        String longCompileError = "E".repeat(SubmissionService.MAX_COMPILE_OUTPUT_BYTES + 250);
+        CodeExecutionResponse exec = execResponse("COMPILE_ERROR", "", "0 ms", null, longCompileError);
+
+        SubmissionResponse response = runSingleTestCaseSubmission(exec);
+
+        assertEquals("COMPILATION_ERROR", response.getStatus());
+        assertNull(response.getFailedTestCaseNumber());
+        assertNull(response.getFailedTestCaseIsHidden());
+        assertNotNull(response.getCompileOutput());
+        assertEquals(SubmissionService.MAX_COMPILE_OUTPUT_BYTES,
+                response.getCompileOutput().getBytes(StandardCharsets.UTF_8).length);
+        assertNull(response.getStderr());
+        assertNull(response.getFailedInput());
+        assertNull(response.getFailedExpectedOutput());
+        assertNull(response.getFailedActualOutput());
+        assertEquals("Compilation failed. Review the compiler output and try again.",
+                response.getDiagnosticMessage());
+    }
+
+    @Test
+    void visibleWrongAnswerReturnsBoundedInputExpectedAndActualOutputs() {
+        String longStdout = "X".repeat(SubmissionService.MAX_DIAGNOSTIC_FIELD_BYTES + 128);
+        CodeExecutionResponse exec = execResponse("SUCCESS", longStdout, "42 ms", 1024, "");
+
+        SubmissionResponse response = runSingleTestCaseSubmission(exec);
+
+        assertEquals("WRONG_ANSWER", response.getStatus());
+        assertEquals(1, response.getFailedTestCaseNumber());
+        assertFalse(Boolean.TRUE.equals(response.getFailedTestCaseIsHidden()));
+        assertEquals("1 2", response.getFailedInput());
+        assertEquals("0 1", response.getFailedExpectedOutput());
+        assertEquals(SubmissionService.MAX_DIAGNOSTIC_FIELD_BYTES,
+                response.getFailedActualOutput().getBytes(StandardCharsets.UTF_8).length);
+        assertNull(response.getStderr());
+        assertNull(response.getCompileOutput());
+        assertTrue(response.getDiagnosticMessage().contains("sample test case 1"));
+    }
+
+    @Test
+    void hiddenWrongAnswerNeverExposesInputExpectedOrActualOutput() {
+        CodeExecutionResponse sampleOk = execResponse("SUCCESS", "0 1", "20 ms", 512, "");
+        CodeExecutionResponse hiddenWrong = execResponse("SUCCESS", "SECRET_LEAK_OUT", "25 ms", 640, "");
+
+        SubmissionResponse response = runTwoTestCaseSubmission(sampleOk, hiddenWrong);
+
+        assertEquals("WRONG_ANSWER", response.getStatus());
+        assertEquals(1, response.getPassedTestCases());
+        assertEquals(2, response.getFailedTestCaseNumber());
+        assertTrue(Boolean.TRUE.equals(response.getFailedTestCaseIsHidden()));
+        assertNull(response.getFailedInput());
+        assertNull(response.getFailedExpectedOutput());
+        assertNull(response.getFailedActualOutput());
+        assertNull(response.getStderr());
+        assertNull(response.getCompileOutput());
+        assertEquals("Wrong answer on hidden test case 2.", response.getDiagnosticMessage());
+    }
+
+    @Test
+    void visibleRuntimeErrorReturnsBoundedStderr() {
+        CodeExecutionResponse exec = execResponse("RUNTIME_ERROR", "", "12 ms", 256, "");
+        exec.setStderr("Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: "
+                + "A".repeat(SubmissionService.MAX_DIAGNOSTIC_FIELD_BYTES + 200));
+
+        SubmissionResponse response = runSingleTestCaseSubmission(exec);
+
+        assertEquals("RUNTIME_ERROR", response.getStatus());
+        assertEquals(1, response.getFailedTestCaseNumber());
+        assertFalse(Boolean.TRUE.equals(response.getFailedTestCaseIsHidden()));
+        assertNotNull(response.getStderr());
+        assertEquals(SubmissionService.MAX_DIAGNOSTIC_FIELD_BYTES,
+                response.getStderr().getBytes(StandardCharsets.UTF_8).length);
+        assertNull(response.getFailedInput());
+        assertNull(response.getFailedExpectedOutput());
+        assertNull(response.getFailedActualOutput());
+        assertEquals("Runtime error on sample test case 1.", response.getDiagnosticMessage());
+    }
+
+    @Test
+    void hiddenRuntimeErrorNeverExposesStderrOrHiddenTestData() {
+        CodeExecutionResponse sampleOk = execResponse("SUCCESS", "0 1", "10 ms", 256, "");
+        CodeExecutionResponse hiddenRuntime = execResponse("RUNTIME_ERROR", "", "15 ms", 512, "");
+        hiddenRuntime.setStderr("java.lang.RuntimeException: 3 2 4\n6");
+
+        SubmissionResponse response = runTwoTestCaseSubmission(sampleOk, hiddenRuntime);
+
+        assertEquals("RUNTIME_ERROR", response.getStatus());
+        assertEquals(2, response.getFailedTestCaseNumber());
+        assertTrue(Boolean.TRUE.equals(response.getFailedTestCaseIsHidden()));
+        assertNull(response.getStderr());
+        assertNull(response.getFailedInput());
+        assertNull(response.getFailedExpectedOutput());
+        assertNull(response.getFailedActualOutput());
+        assertEquals("Runtime error on hidden test case 2.", response.getDiagnosticMessage());
+    }
+
+    @Test
+    void hiddenTimeLimitExceededReturnsMetadataOnly() {
+        CodeExecutionResponse sampleOk = execResponse("SUCCESS", "0 1", "10 ms", 256, "");
+        CodeExecutionResponse hiddenTle = execResponse("TIME_LIMIT_EXCEEDED", "", "2000 ms", 1024, "");
+        hiddenTle.setStderr("hidden stderr");
+
+        SubmissionResponse response = runTwoTestCaseSubmission(sampleOk, hiddenTle);
+
+        assertEquals("TIME_LIMIT_EXCEEDED", response.getStatus());
+        assertEquals(2, response.getFailedTestCaseNumber());
+        assertTrue(Boolean.TRUE.equals(response.getFailedTestCaseIsHidden()));
+        assertNull(response.getStderr());
+        assertNull(response.getFailedInput());
+        assertNull(response.getFailedExpectedOutput());
+        assertNull(response.getFailedActualOutput());
+        assertEquals("Time limit exceeded on hidden test case 2.", response.getDiagnosticMessage());
+    }
+
+    @Test
+    void infrastructureFailuresReturnSanitizedProviderNeutralMessages() {
+        CodeExecutionResponse busy = execResponse("SERVER_BUSY", "", "0 ms", null, "");
+        busy.setStderr("HTTP 429 from https://api.onlinecompiler.io secret");
+        SubmissionResponse busyRes = runSingleTestCaseSubmission(busy);
+        assertEquals("SERVER_BUSY", busyRes.getStatus());
+        assertNull(busyRes.getFailedTestCaseNumber());
+        assertNull(busyRes.getStderr());
+        assertEquals("The code execution service is currently busy. Please wait a moment and try again.",
+                busyRes.getDiagnosticMessage());
+
+        CodeExecutionResponse internal = execResponse("INTERNAL_ERROR", "", "0 ms", null, "");
+        internal.setStderr("Missing CODE_EXECUTION_API_KEY.");
+        SubmissionResponse internalRes = runSingleTestCaseSubmission(internal);
+        assertEquals("SERVER_ERROR", internalRes.getStatus());
+        assertNull(internalRes.getStderr());
+        assertFalse(internalRes.getDiagnosticMessage().contains("CODE_EXECUTION_API_KEY"));
+        assertFalse(internalRes.getDiagnosticMessage().contains("onlinecompiler"));
+
+        CodeExecutionResponse missing = execResponse("TOOLCHAIN_MISSING", "", "0 ms", null, "");
+        SubmissionResponse missingRes = runSingleTestCaseSubmission(missing);
+        assertEquals("MISSING_TOOLCHAIN", missingRes.getStatus());
+        assertEquals("The selected programming language runtime is currently unavailable.",
+                missingRes.getDiagnosticMessage());
+    }
+
+    @Test
+    void acceptedSubmissionLeavesAllDiagnosticFieldsNull() {
+        CodeExecutionResponse exec = execResponse("SUCCESS", "0 1", "18 ms", 512, "");
+
+        SubmissionResponse response = runSingleTestCaseSubmission(exec);
+
+        assertEquals("ACCEPTED", response.getStatus());
+        assertNull(response.getFailedTestCaseNumber());
+        assertNull(response.getFailedTestCaseIsHidden());
+        assertNull(response.getCompileOutput());
+        assertNull(response.getStderr());
+        assertNull(response.getFailedInput());
+        assertNull(response.getFailedExpectedOutput());
+        assertNull(response.getFailedActualOutput());
+        assertNull(response.getDiagnosticMessage());
     }
 
     private SubmissionResponse runSingleTestCaseSubmission(CodeExecutionResponse exec) {
