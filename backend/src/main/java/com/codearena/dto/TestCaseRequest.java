@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotNull;
  * Encapsulates the payload for creating and updating test cases in CodeClimb.
  * 
  * Enforces validation rules matching the database schema and domain requirements:
- * 1. inputData must not be null or blank.
+ * 1. inputData must not be null (empty string is allowed for no-input problems such as Hello World).
  * 2. expectedOutput must not be null or blank.
  * 3. hidden must be a required Boolean so the administrator explicitly specifies Sample or Hidden.
  * 4. sortOrder must be a non-negative integer (greater than or equal to 0).
@@ -19,7 +19,7 @@ import jakarta.validation.constraints.NotNull;
  */
 public class TestCaseRequest {
 
-    @NotBlank(message = "Input data is required.")
+    @NotNull(message = "Input data is required.")
     private String inputData;
 
     @NotBlank(message = "Expected output is required.")

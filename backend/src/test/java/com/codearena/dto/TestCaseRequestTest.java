@@ -15,7 +15,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * TestCaseRequest Validation Tests
  * 
  * Verifies Bean Validation constraints for TestCaseRequest DTO:
- * - inputData and expectedOutput required and non-blank.
+ * - inputData required (not null); empty string allowed for no-input problems.
+ * - expectedOutput required and non-blank.
  * - hidden boolean required.
  * - sortOrder non-negative (>= 0).
  * - Exact preservation of multiline input and expected output without trimming.
@@ -76,18 +77,28 @@ class TestCaseRequestTest {
     }
 
     @Test
-    @DisplayName("Blank inputData fails validation")
-    void testBlankInputDataFails() {
+    @DisplayName("Empty string inputData passes validation for no-input problems")
+    void testEmptyInputDataPasses() {
         TestCaseRequest request = createValidRequest();
-        request.setInputData("   \t  \n  ");
+        request.setInputData("");
 
         Set<ConstraintViolation<TestCaseRequest>> violations = validator.validate(request);
 
-        assertFalse(violations.isEmpty());
-        assertTrue(violations.stream().anyMatch(v -> 
-                v.getPropertyPath().toString().equals("inputData") &&
-                v.getMessage().contains("Input data is required")
-        ));
+        assertTrue(violations.isEmpty(), "Expected empty inputData to pass validation, but found: " + violations);
+        assertEquals("", request.getInputData());
+    }
+
+    @Test
+    @DisplayName("Whitespace-only inputData passes validation and is preserved verbatim")
+    void testWhitespaceInputDataPasses() {
+        TestCaseRequest request = createValidRequest();
+        String whitespaceInput = "   \t  \n  ";
+        request.setInputData(whitespaceInput);
+
+        Set<ConstraintViolation<TestCaseRequest>> violations = validator.validate(request);
+
+        assertTrue(violations.isEmpty(), "Expected whitespace inputData to pass validation, but found: " + violations);
+        assertEquals(whitespaceInput, request.getInputData());
     }
 
     @Test

@@ -431,11 +431,11 @@ class AdminTestCaseControllerSecurityTest {
     // 15. Missing inputData returns 400
     // =========================================================================
     @Test
-    @DisplayName("15. Missing or blank inputData returns HTTP 400 Bad Request")
+    @DisplayName("15. Missing (null) inputData returns HTTP 400 Bad Request")
     void missingInputDataReturns400() throws Exception {
         String jsonWithoutInput = """
             {
-                "inputData": "",
+                "inputData": null,
                 "expectedOutput": "3",
                 "hidden": false,
                 "sortOrder": 0
@@ -451,6 +451,33 @@ class AdminTestCaseControllerSecurityTest {
                 .andExpect(jsonPath("$.message", containsString("Input data is required.")));
 
         verify(testCaseService, never()).createTestCase(any(), any());
+    }
+
+    @Test
+    @DisplayName("15b. Empty string inputData is accepted for no-input problems")
+    void emptyInputDataReturns201() throws Exception {
+        TestCaseResponse created = new TestCaseResponse(50L, 100L, "", "Hello World", false, 0, LocalDateTime.now());
+        when(testCaseService.createTestCase(eq(100L), any(TestCaseRequest.class))).thenReturn(created);
+
+        String jsonWithEmptyInput = """
+            {
+                "inputData": "",
+                "expectedOutput": "Hello World",
+                "hidden": false,
+                "sortOrder": 0
+            }
+            """;
+
+        mockMvc.perform(post("/api/admin/problems/100/test-cases")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonWithEmptyInput))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id", is(50)))
+                .andExpect(jsonPath("$.inputData", is("")))
+                .andExpect(jsonPath("$.expectedOutput", is("Hello World")));
+
+        verify(testCaseService).createTestCase(eq(100L), any(TestCaseRequest.class));
     }
 
     // =========================================================================

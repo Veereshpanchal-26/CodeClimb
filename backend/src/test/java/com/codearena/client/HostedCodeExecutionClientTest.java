@@ -12,7 +12,15 @@ import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
+import javax.net.ssl.SSLHandshakeException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -361,5 +369,117 @@ class HostedCodeExecutionClientTest {
     @DisplayName("14. Unsupported language throws ValidationException without calling provider")
     void testUnsupportedLanguageThrowsValidationException() {
         assertThrows(ValidationException.class, () -> client.execute("ruby", "puts 1", ""));
+    }
+
+    @Test
+    @DisplayName("15. HttpConnectTimeoutException mapped to TIME_LIMIT_EXCEEDED")
+    void testHttpConnectTimeoutMappedToTimeLimitExceeded() {
+        mockServer.expect(ExpectedCount.once(), requestTo(EXPECTED_ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withException(new HttpConnectTimeoutException("HTTP connect timed out")));
+
+        CodeExecutionResponse response = client.execute("java", "class Solution {}", "");
+
+        mockServer.verify();
+        assertEquals("TIME_LIMIT_EXCEEDED", response.getStatus());
+        assertEquals("Execution exceeded the time limit or the connection timed out.", response.getStderr());
+    }
+
+    @Test
+    @DisplayName("16. HttpTimeoutException mapped to TIME_LIMIT_EXCEEDED")
+    void testHttpTimeoutExceptionMappedToTimeLimitExceeded() {
+        mockServer.expect(ExpectedCount.once(), requestTo(EXPECTED_ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withException(new HttpTimeoutException("request timed out")));
+
+        CodeExecutionResponse response = client.execute("java", "class Solution {}", "");
+
+        mockServer.verify();
+        assertEquals("TIME_LIMIT_EXCEEDED", response.getStatus());
+    }
+
+    @Test
+    @DisplayName("17. Nested SocketTimeoutException in cause chain mapped to TIME_LIMIT_EXCEEDED")
+    void testNestedSocketTimeoutMappedToTimeLimitExceeded() {
+        IOException nested = new IOException("wrapper error", new SocketTimeoutException("read timed out"));
+        mockServer.expect(ExpectedCount.once(), requestTo(EXPECTED_ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withException(nested));
+
+        CodeExecutionResponse response = client.execute("java", "class Solution {}", "");
+
+        mockServer.verify();
+        assertEquals("TIME_LIMIT_EXCEEDED", response.getStatus());
+    }
+
+    @Test
+    @DisplayName("18. ConnectException with null message mapped to INTERNAL_ERROR (not TLE)")
+    void testConnectExceptionWithNullMessageMappedToInternalError() {
+        mockServer.expect(ExpectedCount.once(), requestTo(EXPECTED_ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withException(new ConnectException()));
+
+        CodeExecutionResponse response = client.execute("java", "class Solution {}", "");
+
+        mockServer.verify();
+        assertEquals("INTERNAL_ERROR", response.getStatus());
+        assertEquals("Unable to reach the code execution service. Please try again.", response.getStderr());
+    }
+
+    @Test
+    @DisplayName("19. DNS UnknownHostException mapped to INTERNAL_ERROR (not TLE)")
+    void testDnsFailureMappedToInternalError() {
+        mockServer.expect(ExpectedCount.once(), requestTo(EXPECTED_ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withException(new UnknownHostException("api.onlinecompiler.io")));
+
+        CodeExecutionResponse response = client.execute("java", "class Solution {}", "");
+
+        mockServer.verify();
+        assertEquals("INTERNAL_ERROR", response.getStatus());
+        assertEquals("Unable to reach the code execution service. Please try again.", response.getStderr());
+    }
+
+    @Test
+    @DisplayName("20. Nested UnresolvedAddressException mapped to INTERNAL_ERROR (not TLE)")
+    void testUnresolvedAddressMappedToInternalError() {
+        IOException wrapper = new IOException("connect failed", new UnresolvedAddressException());
+        mockServer.expect(ExpectedCount.once(), requestTo(EXPECTED_ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withException(wrapper));
+
+        CodeExecutionResponse response = client.execute("java", "class Solution {}", "");
+
+        mockServer.verify();
+        assertEquals("INTERNAL_ERROR", response.getStatus());
+        assertEquals("Unable to reach the code execution service. Please try again.", response.getStderr());
+    }
+
+    @Test
+    @DisplayName("21. SSLHandshakeException mapped to INTERNAL_ERROR (not TLE)")
+    void testSslFailureMappedToInternalError() {
+        mockServer.expect(ExpectedCount.once(), requestTo(EXPECTED_ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withException(new SSLHandshakeException("handshake failed")));
+
+        CodeExecutionResponse response = client.execute("java", "class Solution {}", "");
+
+        mockServer.verify();
+        assertEquals("INTERNAL_ERROR", response.getStatus());
+        assertEquals("Unable to reach the code execution service. Please try again.", response.getStderr());
+    }
+
+    @Test
+    @DisplayName("22. SocketException reset mapped to INTERNAL_ERROR (not TLE)")
+    void testSocketResetMappedToInternalError() {
+        mockServer.expect(ExpectedCount.once(), requestTo(EXPECTED_ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withException(new SocketException("Connection reset")));
+
+        CodeExecutionResponse response = client.execute("java", "class Solution {}", "");
+
+        mockServer.verify();
+        assertEquals("INTERNAL_ERROR", response.getStatus());
+        assertEquals("Unable to reach the code execution service. Please try again.", response.getStderr());
     }
 }

@@ -4,10 +4,16 @@ import com.codearena.dto.CodeExecutionResponse;
 import com.codearena.exception.ValidationException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -184,11 +190,25 @@ public class HostedCodeExecutionClient {
             );
 
         } catch (ResourceAccessException ex) {
-            log.error("Hosted execution request timed out or network error occurred: {}", ex.getMessage());
+            String causeSummary = describeCauseChain(ex);
+            if (isTimeoutException(ex)) {
+                log.error("Hosted execution request timed out (type={}, {}): {}",
+                        ex.getClass().getSimpleName(), causeSummary, ex.getMessage());
+                return buildResponse(
+                        STATUS_TIME_LIMIT_EXCEEDED,
+                        "",
+                        "Execution exceeded the time limit or the connection timed out.",
+                        null,
+                        "0 ms",
+                        null
+                );
+            }
+            log.error("Hosted execution network/infrastructure error (type={}, {}): {}",
+                    ex.getClass().getSimpleName(), causeSummary, ex.getMessage());
             return buildResponse(
-                    STATUS_TIME_LIMIT_EXCEEDED,
+                    STATUS_INTERNAL_ERROR,
                     "",
-                    "Execution exceeded the time limit or the connection timed out.",
+                    "Unable to reach the code execution service. Please try again.",
                     null,
                     "0 ms",
                     null
@@ -293,6 +313,37 @@ public class HostedCodeExecutionClient {
             return "";
         }
         return text.replace("\r\n", "\n").replace('\r', '\n');
+    }
+
+    private static boolean isTimeoutException(Throwable throwable) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Throwable current = throwable;
+        while (current != null && visited.add(current)) {
+            if (current instanceof SocketTimeoutException
+                    || current instanceof HttpTimeoutException
+                    || current instanceof TimeoutException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private static String describeCauseChain(Throwable throwable) {
+        Throwable directCause = throwable != null ? throwable.getCause() : null;
+        if (directCause == null) {
+            return "cause=none";
+        }
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Throwable rootCause = directCause;
+        while (rootCause.getCause() != null && visited.add(rootCause)) {
+            rootCause = rootCause.getCause();
+        }
+        if (rootCause == directCause) {
+            return "cause=" + directCause.getClass().getName();
+        }
+        return "cause=" + directCause.getClass().getName()
+                + ", rootCause=" + rootCause.getClass().getName();
     }
 
     private static String normalizeApiUrl(String url) {
