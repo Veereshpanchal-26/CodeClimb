@@ -1,5 +1,7 @@
 package com.codearena.controller;
 
+import com.codearena.dto.ActivityCalendarResponse;
+import com.codearena.dto.ActivityDayDto;
 import com.codearena.dto.ChangePasswordRequest;
 import com.codearena.dto.DifficultyStatsDto;
 import com.codearena.dto.RecentSubmissionDto;
@@ -778,5 +780,56 @@ class StudentControllerSecurityTest {
                 .andExpect(jsonPath("$.path").value("/api/student/dashboard-stats"));
 
         verify(studentService, never()).getDashboardStatistics(any());
+    }
+
+    @Test
+    @DisplayName("GET /api/student/activity-calendar enforces auth, ROLE_STUDENT, validation, and identity isolation")
+    void testActivityCalendarSecurityAndIsolation() throws Exception {
+        // 401 when unauthenticated
+        mockMvc.perform(get("/api/student/activity-calendar?year=2026"))
+                .andExpect(status().isUnauthorized());
+
+        // 403 when ADMIN
+        User admin = new User();
+        admin.setId(99L);
+        admin.setUsername("admin_user");
+        admin.setEmail("admin@example.com");
+        admin.setFullName("Admin User");
+        admin.setRole("ADMIN");
+        String adminToken = jwtService.generateToken(admin);
+        mockMvc.perform(get("/api/student/activity-calendar?year=2026")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden());
+
+        // 400 when year is non-numeric
+        String aliceToken = jwtService.generateToken(alice);
+        mockMvc.perform(get("/api/student/activity-calendar?year=abc")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Year must be a valid integer."));
+
+        // 200 strictly scoped to JWT principal (ignores userId/username query overrides)
+        ActivityCalendarResponse calendar = new ActivityCalendarResponse(
+                2026, 5L, 3L, 2, 2, 4,
+                java.time.LocalDate.of(2026, 12, 27),
+                List.of(2026),
+                List.of(new ActivityDayDto(java.time.LocalDate.of(2026, 12, 27), 3L, 2L, true, 2))
+        );
+        when(studentService.getActivityCalendar("alice_dev", 2026)).thenReturn(calendar);
+
+        mockMvc.perform(get("/api/student/activity-calendar?year=2026&userId=2&username=bob_dev")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.year").value(2026))
+                .andExpect(jsonPath("$.totalSubmissions").value(5))
+                .andExpect(jsonPath("$.acceptedSubmissions").value(3))
+                .andExpect(jsonPath("$.totalActiveDays").value(2))
+                .andExpect(jsonPath("$.currentStreak").value(2))
+                .andExpect(jsonPath("$.longestStreak").value(4))
+                .andExpect(jsonPath("$.days[0].active").value(true))
+                .andExpect(jsonPath("$.days[0].activityLevel").value(2));
+
+        verify(studentService).getActivityCalendar("alice_dev", 2026);
+        verify(studentService, never()).getActivityCalendar(eq("bob_dev"), any());
     }
 }

@@ -1,5 +1,7 @@
 package com.codearena.service;
 
+import com.codearena.dto.ActivityCalendarResponse;
+import com.codearena.dto.ActivityDayDto;
 import com.codearena.dto.ChangePasswordRequest;
 import com.codearena.dto.DifficultyStatsDto;
 import com.codearena.dto.RecentSubmissionDto;
@@ -52,6 +54,7 @@ public class StudentService {
 
     private static final Logger log = LoggerFactory.getLogger(StudentService.class);
     static final int MIN_COMPLETED_SUBMISSIONS_FOR_WEAK_TOPIC = 3;
+    static final int MIN_ACTIVITY_YEAR = 2020;
     static final double WEAK_ACCEPTANCE_RATE_THRESHOLD = 50.0;
     static final double STRONG_ACCEPTANCE_RATE_THRESHOLD = 75.0;
     private final UserRepository userRepository;
@@ -265,6 +268,187 @@ public class StudentService {
                 topicStats,
                 weakTopics
         );
+    }
+
+    /**
+     * Computes a full-year Coding Activity Calendar derived strictly from existing submissions.
+     * Excludes transient PENDING/RUNNING statuses from both active days and accepted counts.
+     */
+    @Transactional(readOnly = true)
+    public ActivityCalendarResponse getActivityCalendar(String username, Integer requestedYear) {
+        return buildActivityCalendar(findStudent(username).getId(), requestedYear, LocalDate.now());
+    }
+
+    ActivityCalendarResponse buildActivityCalendar(Long userId, Integer requestedYear, LocalDate referenceDate) {
+        int currentYear = referenceDate.getYear();
+        int targetYear = requestedYear != null ? requestedYear : currentYear;
+        if (targetYear < MIN_ACTIVITY_YEAR || targetYear > currentYear) {
+            throw new ValidationException(
+                    "Year must be between " + MIN_ACTIVITY_YEAR + " and " + currentYear + "."
+            );
+        }
+
+        LocalDate yearStart = LocalDate.of(targetYear, 1, 1);
+        LocalDate yearEndExclusive = yearStart.plusYears(1);
+        List<Object[]> dailyRows = submissionRepository.aggregateDailyActivityByUserIdAndDateRange(
+                userId,
+                yearStart.atStartOfDay(),
+                yearEndExclusive.atStartOfDay()
+        );
+
+        Map<LocalDate, long[]> countsByDate = new HashMap<>();
+        if (dailyRows != null) {
+            for (Object[] row : dailyRows) {
+                if (row == null || row.length < 3) {
+                    continue;
+                }
+                LocalDate date = toLocalDate(row[0]);
+                if (date == null || date.getYear() != targetYear) {
+                    continue;
+                }
+                long total = toNonNegativeLong(row[1]);
+                long accepted = Math.min(total, toNonNegativeLong(row[2]));
+                long[] existing = countsByDate.get(date);
+                if (existing == null) {
+                    countsByDate.put(date, new long[] {total, accepted});
+                } else {
+                    existing[0] += total;
+                    existing[1] += accepted;
+                }
+            }
+        }
+
+        List<ActivityDayDto> days = new ArrayList<>(yearStart.lengthOfYear());
+        long yearTotalSubmissions = 0L;
+        long yearAcceptedSubmissions = 0L;
+        int yearActiveDays = 0;
+
+        for (LocalDate cursor = yearStart; cursor.isBefore(yearEndExclusive); cursor = cursor.plusDays(1)) {
+            long[] counts = countsByDate.get(cursor);
+            long total = counts != null ? counts[0] : 0L;
+            long accepted = counts != null ? counts[1] : 0L;
+            boolean active = total > 0L;
+            int level = calculateActivityLevel(total);
+
+            if (active) {
+                yearActiveDays++;
+                yearTotalSubmissions += total;
+                yearAcceptedSubmissions += accepted;
+            }
+            days.add(new ActivityDayDto(cursor, total, accepted, active, level));
+        }
+
+        List<Object> rawAllDates = submissionRepository.findDistinctCompletedActivityDatesByUserId(userId);
+        List<LocalDate> sortedUniqueDates = rawAllDates == null
+                ? List.of()
+                : rawAllDates.stream()
+                        .map(this::toLocalDate)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .sorted()
+                        .toList();
+
+        int currentStreak = calculateCurrentStreakFromDates(sortedUniqueDates, referenceDate);
+        int longestStreak = calculateLongestStreak(sortedUniqueDates);
+        LocalDate lastActivityDate = sortedUniqueDates.isEmpty()
+                ? null
+                : sortedUniqueDates.get(sortedUniqueDates.size() - 1);
+
+        int earliestYear = sortedUniqueDates.isEmpty()
+                ? currentYear
+                : Math.max(MIN_ACTIVITY_YEAR, sortedUniqueDates.get(0).getYear());
+        earliestYear = Math.min(earliestYear, targetYear);
+        List<Integer> availableYears = new ArrayList<>();
+        for (int y = currentYear; y >= earliestYear; y--) {
+            availableYears.add(y);
+        }
+
+        return new ActivityCalendarResponse(
+                targetYear,
+                yearTotalSubmissions,
+                yearAcceptedSubmissions,
+                yearActiveDays,
+                currentStreak,
+                longestStreak,
+                lastActivityDate,
+                availableYears,
+                days
+        );
+    }
+
+    static int calculateActivityLevel(long totalSubmissions) {
+        if (totalSubmissions <= 0) return 0;
+        if (totalSubmissions <= 2) return 1;
+        if (totalSubmissions <= 4) return 2;
+        if (totalSubmissions <= 6) return 3;
+        return 4;
+    }
+
+    int calculateCurrentStreakFromDates(List<LocalDate> uniqueDates, LocalDate referenceDate) {
+        if (uniqueDates == null || uniqueDates.isEmpty() || referenceDate == null) {
+            return 0;
+        }
+        Set<LocalDate> dateSet = new HashSet<>(uniqueDates);
+        int streak;
+        LocalDate cursor;
+        if (dateSet.contains(referenceDate)) {
+            streak = 1;
+            cursor = referenceDate.minusDays(1);
+        } else if (dateSet.contains(referenceDate.minusDays(1))) {
+            streak = 1;
+            cursor = referenceDate.minusDays(2);
+        } else {
+            return 0;
+        }
+        while (dateSet.contains(cursor)) {
+            streak++;
+            cursor = cursor.minusDays(1);
+        }
+        return streak;
+    }
+
+    int calculateLongestStreak(List<LocalDate> sortedUniqueDates) {
+        if (sortedUniqueDates == null || sortedUniqueDates.isEmpty()) {
+            return 0;
+        }
+        int longest = 1;
+        int current = 1;
+        for (int i = 1; i < sortedUniqueDates.size(); i++) {
+            LocalDate previous = sortedUniqueDates.get(i - 1);
+            LocalDate next = sortedUniqueDates.get(i);
+            if (previous.plusDays(1).equals(next)) {
+                current++;
+                if (current > longest) {
+                    longest = current;
+                }
+            } else if (!previous.equals(next)) {
+                current = 1;
+            }
+        }
+        return longest;
+    }
+
+    private LocalDate toLocalDate(Object raw) {
+        if (raw == null) return null;
+        if (raw instanceof LocalDate ld) return ld;
+        if (raw instanceof java.sql.Date sqlDate) return sqlDate.toLocalDate();
+        if (raw instanceof LocalDateTime ldt) return ldt.toLocalDate();
+        if (raw instanceof java.sql.Timestamp ts) return ts.toLocalDateTime().toLocalDate();
+        if (raw instanceof String str && !str.isBlank()) {
+            try {
+                return LocalDate.parse(str.trim());
+            } catch (RuntimeException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private long toNonNegativeLong(Object raw) {
+        if (raw instanceof Number n) {
+            return Math.max(0L, n.longValue());
+        }
+        return 0L;
     }
 
     public UserResponse updateProfilePhoto(String username, MultipartFile photo) {

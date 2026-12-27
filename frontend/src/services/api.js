@@ -353,6 +353,18 @@ export function resetRoadmapProgress(authFetch) {
 }
 
 /**
+ * Retrieves the Coding Activity Calendar for the authenticated student and selected year.
+ * Endpoint: GET /api/student/activity-calendar?year=2026
+ */
+export function getStudentActivityCalendar(authFetch, year) {
+  const numericYear = Number(year);
+  const query = Number.isInteger(numericYear) && numericYear > 0
+    ? `?year=${encodeURIComponent(numericYear)}`
+    : '';
+  return authFetch(`/api/student/activity-calendar${query}`, { method: 'GET' });
+}
+
+/**
  * Retrieves visible sample test cases for a problem (never returns hidden tests).
  *
  * Endpoint: GET /api/problems/{id}/samples

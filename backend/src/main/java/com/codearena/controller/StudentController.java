@@ -1,5 +1,6 @@
 package com.codearena.controller;
 
+import com.codearena.dto.ActivityCalendarResponse;
 import com.codearena.dto.ChangePasswordRequest;
 import com.codearena.dto.StudentDashboardStatsResponse;
 import com.codearena.dto.UpdateProfileRequest;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -112,6 +114,21 @@ public class StudentController {
 
         String username = authentication.getName();
         StudentDashboardStatsResponse response = studentService.getDashboardStatistics(username);
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Retrieves the Coding Activity Calendar for the currently authenticated student.
+     *
+     * Endpoint: GET /api/student/activity-calendar?year=2026
+     */
+    @GetMapping("/activity-calendar")
+    public ResponseEntity<ActivityCalendarResponse> getActivityCalendar(
+            Authentication authentication,
+            @RequestParam(value = "year", required = false) Integer year
+    ) {
+        requireAuthenticated(authentication);
+        ActivityCalendarResponse response = studentService.getActivityCalendar(authentication.getName(), year);
         return ResponseEntity.ok(response);
     }
 

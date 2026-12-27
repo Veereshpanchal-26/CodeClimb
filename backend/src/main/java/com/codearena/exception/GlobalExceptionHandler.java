@@ -216,11 +216,16 @@ public class GlobalExceptionHandler {
             HttpServletRequest request
     ) {
         String uri = request.getRequestURI();
-        String message = uri.startsWith("/api/submissions/")
-                ? "Submission ID must be a positive integer."
-                : (uri.startsWith("/api/student/roadmap/")
-                    ? "Roadmap step ID must be a positive integer."
-                    : "Problem ID must be a positive integer.");
+        String message;
+        if (uri.startsWith("/api/submissions/")) {
+            message = "Submission ID must be a positive integer.";
+        } else if (uri.startsWith("/api/student/roadmap/")) {
+            message = "Roadmap step ID must be a positive integer.";
+        } else if (uri.startsWith("/api/student/activity-calendar")) {
+            message = "Year must be a valid integer.";
+        } else {
+            message = "Problem ID must be a positive integer.";
+        }
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),

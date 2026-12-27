@@ -65,4 +65,46 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
      */
     @Query("SELECT s.problemId, s.status FROM Submission s WHERE s.userId = :userId")
     List<Object[]> findProblemIdAndStatusByUserId(@Param("userId") Long userId);
+
+    /**
+     * Aggregates daily completed submission counts for a student within [startInclusive, endExclusive).
+     * Excludes transient PENDING/RUNNING statuses so only genuine attempts count as activity.
+     * Returns Object[] rows of [java.sql.Date activityDate, Number totalSubmissions, Number acceptedSubmissions].
+     */
+    @Query(
+            value = """
+                    SELECT DATE(s.submitted_at) AS activity_date,
+                           COUNT(*) AS total_submissions,
+                           SUM(CASE WHEN s.status = 'ACCEPTED' THEN 1 ELSE 0 END) AS accepted_submissions
+                    FROM submissions s
+                    WHERE s.user_id = :userId
+                      AND s.submitted_at >= :startInclusive
+                      AND s.submitted_at < :endExclusive
+                      AND s.status NOT IN ('PENDING', 'RUNNING')
+                    GROUP BY DATE(s.submitted_at)
+                    ORDER BY activity_date ASC
+                    """,
+            nativeQuery = true
+    )
+    List<Object[]> aggregateDailyActivityByUserIdAndDateRange(
+            @Param("userId") Long userId,
+            @Param("startInclusive") LocalDateTime startInclusive,
+            @Param("endExclusive") LocalDateTime endExclusive
+    );
+
+    /**
+     * Retrieves distinct calendar dates with completed submissions for a student, ordered ascending.
+     * Used for accurate cross-year current/longest streak and last-activity calculations.
+     */
+    @Query(
+            value = """
+                    SELECT DISTINCT DATE(s.submitted_at) AS activity_date
+                    FROM submissions s
+                    WHERE s.user_id = :userId
+                      AND s.status NOT IN ('PENDING', 'RUNNING')
+                    ORDER BY activity_date ASC
+                    """,
+            nativeQuery = true
+    )
+    List<Object> findDistinctCompletedActivityDatesByUserId(@Param("userId") Long userId);
 }

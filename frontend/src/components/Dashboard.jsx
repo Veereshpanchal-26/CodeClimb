@@ -5,6 +5,7 @@ import { getStudentDashboardStats } from '../services/api';
 import { formatMemoryUsage, formatVerdict } from '../utils/submissionDisplay';
 import SubmissionHistory from './SubmissionHistory';
 import TopicPerformanceSection from './TopicPerformanceSection';
+import ActivityCalendarSection from './ActivityCalendarSection';
 
 /**
  * CodeClimb Student Dashboard
@@ -25,7 +26,7 @@ import TopicPerformanceSection from './TopicPerformanceSection';
  * @param {() => void} [props.onNavigateProblems] - Callback to navigate to problems catalog.
  */
 function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavigateProfile, onNavigateWorkspace }) {
-  const { user: authUser, token, logout, setUser, authFetch } = useAuth();
+  const { user: authUser, token, sessionKey, logout, setUser, authFetch } = useAuth();
 
   // State management
   const [profile, setProfile] = useState(authUser || null);
@@ -36,6 +37,7 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
   const [stats, setStats] = useState(null);
   const [isStatsLoading, setIsStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState(null);
+  const [activityRefreshSignal, setActivityRefreshSignal] = useState(0);
   const [showProfileDetails, setShowProfileDetails] = useState(false);
   const photoUrl = profile?.profilePhotoUrl || authUser?.profilePhotoUrl;
   const photoOwner = profile?.username || authUser?.username;
@@ -142,6 +144,7 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
 
   // Refresh both profile and dashboard statistics
   const handleRefresh = useCallback(async () => {
+    setActivityRefreshSignal((count) => count + 1);
     await Promise.allSettled([
       fetchProfile(true),
       fetchStats()
@@ -581,6 +584,15 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
           onRetry={fetchStats}
           onExploreProblems={handleGoToProblems}
           variant="compact"
+        />
+
+        {/* ==================================================================
+            2C. CODING ACTIVITY CALENDAR
+            ================================================================== */}
+        <ActivityCalendarSection
+          authFetch={authFetch}
+          sessionKey={sessionKey}
+          refreshSignal={activityRefreshSignal}
         />
 
         {/* ==================================================================
