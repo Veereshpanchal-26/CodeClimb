@@ -5,178 +5,141 @@
 ![React 19.3](https://img.shields.io/badge/React-19.3-61DAFB?style=flat-square&logo=react&logoColor=111318)
 ![Vite 8.3](https://img.shields.io/badge/Vite-8.3-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![MySQL 9.3](https://img.shields.io/badge/MySQL-9.3-4479A1?style=flat-square&logo=mysql&logoColor=white)
-![Flyway](https://img.shields.io/badge/Flyway-V1%E2%80%93V8-CC0200?style=flat-square&logo=flyway&logoColor=white)
+![Flyway](https://img.shields.io/badge/Flyway-V1%E2%80%93V12-CC0200?style=flat-square&logo=flyway&logoColor=white)
 ![JWT](https://img.shields.io/badge/Auth-JWT%20%28JJWT%200.12.6%29-000000?style=flat-square&logo=jsonwebtokens&logoColor=white)
 
-CodeClimb is a full-stack DSA and coding practice platform built with **Java 21**, **Spring Boot 4.1.2**, **React 19.3**, **Vite 8.3**, and **MySQL 9.3**. Students can register and sign in, explore a curated 25-problem bank across 12 programming topics, write and execute code in an embedded Monaco editor against a hosted Judge0-compatible sandbox, run visible sample test cases, submit solutions for automated hidden/visible grading, and track topic-wise performance analytics and submission history. Administrators manage problems and test cases through a role-protected management console.
+**CodeClimb** is a full-stack DSA and coding practice platform built with **Java 21**, **Spring Boot 4.1.2**, **React 19.3**, **Vite 8.3**, and **MySQL 9.3**. It delivers a complete end-to-end competitive programming and learning workflow across **8 integrated student features** — Practice Problems, Bookmarked Problems, DSA Learning Roadmap, Coding Activity Calendar, Student Leaderboard, Personal Notes, Achievements & Badges, and Timed Coding Contests — plus a role-protected Admin Console for managing problems, test cases, and contests.
 
-> **Status:** CodeClimb is actively developed and configured for **local development**, with a hardened `prod` configuration profile ready for future deployment. Production hosting/deployment is **not** complete yet.
+> **Project Status:** Feature-complete locally (`Flyway V1–V12`, `25` curated problems, `122` test cases, `395+` backend tests, `134` frontend tests). A hardened `prod` Spring Boot configuration profile is included for future deployment. **No publicly hosted live demo is currently deployed** — follow the [Demo Student Account Setup](#demo-student-account-setup) below to explore locally in minutes.
 
 ---
 
 ## Table of Contents
 
-- [Project Objectives](#project-objectives)
-- [Screenshots](#screenshots)
+- [Project Overview & Objectives](#project-overview--objectives)
+- [Screenshots Gallery](#screenshots-gallery)
 - [Features](#features)
+  - [Student Features (All 8)](#student-features-all-8)
+  - [Admin Features](#admin-features)
 - [Problem Bank Overview](#problem-bank-overview)
-- [Supported Languages](#supported-languages)
+- [Supported Programming Languages](#supported-programming-languages)
 - [Technology Stack](#technology-stack)
 - [Architecture Overview](#architecture-overview)
 - [Project Folder Structure](#project-folder-structure)
-- [Local Setup (Windows)](#local-setup-windows)
-- [MySQL Setup & Migrations](#mysql-setup--migrations)
-- [Backend Startup](#backend-startup)
-- [Frontend Startup](#frontend-startup)
+- [Demo Student Account Setup](#demo-student-account-setup)
+- [Local Installation & Execution](#local-installation--execution)
 - [Environment Variables](#environment-variables)
-- [Production Configuration Requirements](#production-configuration-requirements)
+- [Hosted Code Execution](#hosted-code-execution)
 - [API Overview](#api-overview)
-- [Testing Commands](#testing-commands)
+- [Testing & Verification](#testing--verification)
 - [Security Considerations](#security-considerations)
-- [Current Limitations & Production Risks](#current-limitations--production-risks)
+- [Repository Information & Current Limitations](#repository-information--current-limitations)
 
 ---
 
-## Project Objectives
+## Project Overview & Objectives
 
-CodeClimb brings the core coding-practice workflow together in one cohesive full-stack application:
+CodeClimb demonstrates real-world, production-minded full-stack engineering without AI gimmicks or insecure local code execution:
 
-- Organized problem discovery with search (title, `#ID`, topic, description), difficulty/topic/status filtering, sorting, URL-synced filter state, and pagination.
-- Safe, sandboxed code execution separating custom-input **Run Code**, visible **Run Samples**, and official graded **Submit**.
-- Actionable, non-leaky evaluation diagnostics (hidden test-case inputs, expected outputs, actual outputs, and stderr are never exposed to students).
-- Database-backed student analytics including difficulty breakdowns, consecutive-day streak, and 12-topic mastery/weak-topic metrics.
-- Role-separated administration for maintaining problems, topic metadata, and visible/hidden test cases.
+- **Focused landing & student experience:** A minimal top navbar (CodeClimb SVG logo, `Home`, and account actions) paired with an animated CSS 3D floating mountain island hero on the landing page, and all eight feature cards organized inside the authenticated Student Dashboard.
+- **Safe multi-language execution:** Separates custom-input **Run Code**, visible **Run Samples**, and official hidden/visible **Submit** through a hosted Judge0-compatible sandbox — never using local `ProcessBuilder` or Docker execution of untrusted code.
+- **Strict data isolation:** Contest submissions are strictly isolated from ordinary practice statistics, activity streaks, achievements, and the global student leaderboard via `NOT EXISTS` checks and pre-execution linking on `contest_submissions`.
+- **Role-based security:** Stateless JWT auth (stored strictly in React memory, never `localStorage`), BCrypt hashing, `ROLE_STUDENT` vs. `ROLE_ADMIN` isolation, and zero hardcoded secrets.
 
 ---
 
-## Screenshots
+## Screenshots Gallery
 
-Screenshots below are captured from the running local application (`1440px` desktop width). Email addresses on the Dashboard and Profile screenshots are redacted for privacy.
+All screenshots below are genuine captures from the running local application (`1280×800`, 100% zoom). Student-facing screens display the generic **Demo Student** identity for privacy, with zero passwords, tokens, or personal emails exposed.
 
-### Landing Page
-![CodeClimb Landing Page](docs/screenshots/01-landing-page.png)
+### Redesigned Landing Page (Animated 3D Floating Mountain Island)
+![CodeClimb Redesigned Landing Page](docs/screenshots/01-landing-page.png)
 
-### Login Page
-![CodeClimb Login Page](docs/screenshots/02-login-page.png)
+### Student Dashboard (8 Individual Feature Cards)
+![CodeClimb Student Dashboard](docs/screenshots/02-student-dashboard.png)
 
-### Student Dashboard
-![CodeClimb Student Dashboard](docs/screenshots/03-student-dashboard.png)
+### Practice Problems Catalog
+![CodeClimb Practice Problems](docs/screenshots/03-practice-problems.png)
 
-### Problems Catalog
-![CodeClimb Problems Catalog](docs/screenshots/04-problems-page.png)
+### Bookmarked Problems
+![CodeClimb Bookmarked Problems](docs/screenshots/04-bookmarked-problems.png)
 
-### Coding Workspace (Monaco Editor)
-![CodeClimb Coding Workspace](docs/screenshots/05-coding-workspace.png)
+### DSA Learning Roadmap
+![CodeClimb DSA Learning Roadmap](docs/screenshots/05-dsa-roadmap.png)
 
-### Submission History
-![CodeClimb Submission History](docs/screenshots/06-submission-history.png)
+### Coding Activity Calendar
+![CodeClimb Coding Activity Calendar](docs/screenshots/06-activity-calendar.png)
 
-### Student Profile
-![CodeClimb Student Profile](docs/screenshots/07-student-profile.png)
+### Student Leaderboard
+![CodeClimb Student Leaderboard](docs/screenshots/07-student-leaderboard.png)
 
-> *Note: Screenshots represent the local UI and may predate minor spacing/control refinements (such as topic badges, catalog sort dropdown, and compact topic analytics). An `/admin` screenshot is not currently included in `docs/screenshots/`.*
+### Personal Notes
+![CodeClimb Personal Notes](docs/screenshots/08-personal-notes.png)
+
+### Achievements & Badges
+![CodeClimb Achievements and Badges](docs/screenshots/09-achievements-badges.png)
+
+### Coding Contests
+![CodeClimb Coding Contests](docs/screenshots/10-coding-contests.png)
+
+### Admin Console — Problem Management
+![CodeClimb Admin Problem Management](docs/screenshots/11-admin-console.png)
 
 ---
 
 ## Features
 
-### Student Features (Implemented)
+### Student Features (All 8)
 
-#### Authentication & Authorization
-- Student registration and login with BCrypt password hashing and an 8-character minimum password requirement (enforced on both backend DTO/service validation and frontend forms).
-- Stateless **JWT** authentication (`Authorization: Bearer <token>`) stored strictly in React memory (`AuthContext`), never in `localStorage` or `sessionStorage`.
-- `JwtService` enforces a minimum **32-byte** UTF-8 `JWT_SECRET` at startup.
-- Role-based access control separating `ROLE_STUDENT` (`/api/student/**`) and `ROLE_ADMIN` (`/api/admin/**`).
-- Protected frontend views (`ProtectedView` and `AdminRoute`) with centralized `401`/`403` JSON error handling.
+1. **Practice Problems (`/problems`, `/problems/:id/solve`)**
+   - 25 curated DSA problems across 12 canonical topics (`10 Easy`, `10 Medium`, `5 Hard`), paginated at 10 per page with solved progress.
+   - Case-insensitive search (title, `#ID`, topic, description), difficulty/topic/status filters, sorting, and URL-synced filter state.
+   - Embedded **Monaco Editor** (`codeclimb-midnight` theme), per-student/problem/language draft persistence (`localStorage` for source code only), `Use Sample Input` (`"No input"` normalized cleanly), **Run Code** (`POST /api/execute`), **Run Samples** (`POST /api/problems/{id}/run-samples`), graded **Submit** (`POST /api/submissions`) with safe non-leaky diagnostics, and **Previous Submissions** tab with `Load in Editor`.
+2. **Bookmarked Problems (`/bookmarks`)** *(Flyway `V9`)*
+   - Persistent per-student bookmark toggle across the catalog, problem details, and workspace, backed by `student_bookmarks` with unique `(student_id, problem_id)`.
+3. **DSA Learning Roadmap (`/roadmap`)** *(Flyway `V10`)*
+   - Structured beginner-to-advanced path spanning **4 stages** and **12 canonical topics** with server-enforced prerequisite tracking, automatic solved badges from accepted practice solutions, manual completion toggles, and progress reset.
+4. **Coding Activity Calendar (`/dashboard#activity-calendar`)**
+   - GitHub-style daily heatmap derived from completed ordinary practice submissions (excludes `PENDING`, `RUNNING`, and contest submissions), with year-by-year selector, active days, accepted counts, and accurate cross-year current/longest streaks.
+5. **Student Leaderboard (`/leaderboard`)**
+   - Paginated global rankings across `ROLE_STUDENT` accounts only (admins, emails, and passwords excluded), ranked deterministically by distinct accepted practice solves → Hard → Medium → Easy → earliest achievement timestamp → user ID.
+6. **Personal Notes (`/notes` & Workspace Notes tab)** *(Flyway `V11`)*
+   - Private per-student study notes per problem (`student_problem_notes`) for approaches, edge cases, complexity observations, and revision reminders, with strict ownership isolation.
+7. **Achievements & Badges (`/achievements` + Dashboard Summary Card)**
+   - **17 dynamic badges** across 5 categories (`MILESTONES`, `DIFFICULTY`, `CONSISTENCY`, `TOPICS`, `LEARNING`) computed directly from real database records with progress bars, category filters, earned dates, and honest catalog locks (`50` and `100` problem milestones remain locked until the catalog exceeds 25 problems).
+8. **Coding Contests (`/contests`, `/contests/:id`, `/contests/:id/problems/:problemId`)** *(Flyway `V12`)*
+   - Complete timed contest lifecycle (`DRAFT`, `UPCOMING`, `ONGOING`, `COMPLETED`, `CANCELLED`) using UTC persistence and local timezone display.
+   - Server-enforced registration, anti-spoiler problem hiding before start, live countdown banner wrapping the existing Monaco workspace, `POINTS` / `BINARY` scoring with wrong-attempt penalties, deterministic contest leaderboards, and strict isolation from practice statistics.
 
-#### Problems Catalog (`/problems`)
-- Curated 25-problem bank paginated at 10 problems per page with a compact solved progress indicator.
-- Case-insensitive search by **title**, **problem ID** (`#1` or `1`), **topic**, or **description**.
-- Combined filters: **Difficulty** (All / Easy / Medium / Hard), **Topic** (12 canonical topics), and **Status** (All / Solved / Attempted / New).
-- Sorting: Default (`ID: Low → High`), `ID: High → Low`, `Title: A–Z`, `Title: Z–A`, `Difficulty: Easy → Hard`, `Difficulty: Hard → Easy`, and `Status: New → Solved`.
-- Active filter, sort, and page state persisted in URL query parameters (`q`, `difficulty`, `topic`, `status`, `sort`, `page`).
-- Quick **Solve →** and **Details →** actions per card.
+**Plus Dashboard, Profile & Submission History:**
+- Student Dashboard (`/dashboard`, guarded by `StudentRoute` — redirects guests to `/login` and admins to `/admin`) with KPI strip, 8-card feature hub, 12-topic performance analytics (honest `NOT_ATTEMPTED` / `INSUFFICIENT_DATA` / weak-topic states), Activity Calendar, Badges summary card, Quick Actions, Recent Activity, and searchable/filterable Submission History.
+- Profile Management (`/profile`) with editable name/email, BCrypt password change, and authenticated JPEG/PNG/WEBP avatar upload (5 MB max).
 
-#### Coding Workspace (`/problems/:id/solve`)
-- Embedded **Monaco Editor** (`codeclimb-midnight` theme) with language-specific starter templates and confirmed **Reset Code** (footer honestly reports `Starter template` vs. `Saved`).
-- Per-student, per-problem, per-language draft persistence in `localStorage` (source code only; never tokens or passwords).
-- Workspace header showing problem **topic** and current **Solved / Attempted / New** status.
-- Resizable desktop split panes and mobile-friendly tab view (`Problem`, `Code`, `Output`) with **All problems**, **← Prev**, and **Next →** navigation.
-- **Sample Test Cases** loaded from `GET /api/problems/{id}/samples` (visible samples only), **Use Sample Input** helper (handles `"No input"` placeholders cleanly as empty stdin), and **Run Samples** (`POST /api/problems/{id}/run-samples`, sequential execution, no submission row created).
-- **Run Code** (`POST /api/execute` or `Ctrl+Enter`) with custom stdin, isolated from official submissions.
-- **Submit** (`POST /api/submissions`) evaluating all visible and hidden test cases with safe failure diagnostics, peak memory (KB), and total runtime (ms).
-- **Previous Submissions** tab inside the workspace with source viewer and explicit **Load in Editor** action (automatically resets left tab to `Description` when switching problems).
-- Session-scoped in-memory request caching and deduplication for `GET /api/submissions` and `GET /api/problems/{id}` (cleared on login, logout, and `401` expiry; invalidated after successful submissions).
-
-#### Student Dashboard & Topic-Wise Analytics (`/dashboard`)
-- Live database-driven KPIs from `GET /api/student/dashboard-stats`: total problems, distinct solved problems, total/accepted/wrong-answer/other submissions, success rate, current consecutive-day streak, difficulty breakdown, and recent submissions.
-- Compact **Topic-Wise Performance Analytics** covering all 12 canonical topics: available/attempted/solved counts, submission outcomes, acceptance rate, strength classification (`NOT_ATTEMPTED`, `INSUFFICIENT_DATA`, etc.), and honest weak-topic highlighting (unattempted topics are never flagged as weak).
-- Integrated **Submission History** section with smooth scroll offset.
-
-#### Submission History
-- Search by problem title or ID, filter by verdict and language (case-insensitive), sort newest/oldest, paginate, and inspect submission details (problem difficulty/topic badges, verdict guidance, memory formatting, execution time, and source code copy).
-
-#### Profile Management (`/profile`)
-- Account overview, coding statistics, and compact topic-wise performance section.
-- Editable `fullName` and `email` (`PUT /api/student/me`) with duplicate-email validation; `username` and `role` remain read-only.
-- Secure password change (`PUT /api/student/me/password`) verified with BCrypt (8-character minimum).
-- Profile photo upload, preview, save, cancel, and removal (JPEG/PNG/WEBP, 5 MB max) fetched via authenticated requests.
-
-### Admin Features (Implemented)
-- Role-restricted `/admin` console (`ROLE_ADMIN` required).
-- Problem Management CRUD (`AdminProblemController`) with case-insensitive difficulty KPI counters and filters (Easy / Medium / Hard) and topic metadata.
-- Per-problem Test Case Management CRUD (`AdminTestCaseController`) supporting both visible sample and hidden grading test cases, including empty `inputData` (`@NotNull` rather than `@NotBlank`) for problems like *Hello World*.
-- Optional environment-driven initial administrator provisioning (`AdminProvisioningService` / `AdminUserInitializer`).
-
-### Planned / Not Yet Implemented
-
-The following items appear as illustrative roadmap previews in the UI or future enhancements and are **not** implemented:
-- Competitive 1v1 coding battles
-- Global leaderboards
-- Personalized learning tracks
-- API rate limiting / request throttling *(see [P1 production risk](#current-limitations--production-risks))*
-- Cloud object storage for profile photos
-- Persistent sessions / `HttpOnly` refresh tokens across browser reloads
-- Server-side pagination and filtering for problems and submission history
-- Live production deployment
+### Admin Features (`/admin`, `/admin/contests`)
+- Role-restricted console (`ROLE_ADMIN` required at both `SecurityConfig` and controller layers).
+- **Problem Management CRUD** with difficulty KPI counts, search, difficulty filter, and topic assignment.
+- **Test Case Management CRUD** supporting visible sample and hidden grading cases (including empty `inputData` via `@NotNull` for problems like *Hello World*).
+- **Contest Management Console** (`/admin/contests`): create drafts, edit `DRAFT`/`UPCOMING` contests (atomic bulk delete + flush before re-insert), publish, cancel, pick problems with custom points, inspect registrations/participation stats, and view contest leaderboards.
 
 ---
 
 ## Problem Bank Overview
 
-After Flyway migrations `V1`–`V8`, CodeClimb ships with **25 curated coding problems** and **122 verified test cases** (**48 visible sample**, **74 hidden**):
+After Flyway migrations `V1–V12`, CodeClimb includes **25 curated problems** and **122 verified test cases** (**48 visible sample**, **74 hidden**): **10 Easy**, **10 Medium**, **5 Hard** across all **12 canonical topics** (`Fundamentals`, `Mathematics`, `Arrays`, `Strings`, `Hashing`, `Searching`, `Sorting`, `Stacks & Queues`, `Recursion`, `Dynamic Programming`, `Graphs`, `Matrices`).
 
-- **Difficulty distribution:** **10 Easy**, **10 Medium**, **5 Hard**
-- **Topic coverage:** All **12 canonical topics** defined in `Problem.ALLOWED_TOPICS`
-
-| Topic | Count | Problems |
-|---|---|---|
-| Fundamentals | 1 | #1 Hello World (Easy) |
-| Mathematics | 4 | #2 Add Two Numbers (Easy), #3 Check Even or Odd (Easy), #4 Find the Largest of Three Numbers (Easy), #6 Palindrome Number (Easy) |
-| Arrays | 3 | #12 Move Zeroes to End (Medium), #13 Maximum Subarray Sum (Medium), #21 Trapping Rain Water (Hard) |
-| Strings | 3 | #5 Reverse a String (Easy), #7 Valid Palindrome (Easy), #16 Longest Substring Without Repeating Characters (Medium) |
-| Hashing | 2 | #8 Valid Anagram (Easy), #11 Two Sum (Medium) |
-| Searching | 2 | #9 Binary Search (Easy), #14 Find First and Last Position (Medium) |
-| Sorting | 1 | #15 Merge Intervals (Medium) |
-| Stacks & Queues | 2 | #10 Valid Parentheses (Easy), #17 Next Greater Element (Medium) |
-| Recursion | 1 | #18 Subset Sum Exists (Medium) |
-| Dynamic Programming | 3 | #19 Coin Change (Minimum Coins) (Medium), #22 Longest Increasing Subsequence (Hard), #23 Edit Distance (Hard) |
-| Graphs | 2 | #24 Shortest Path in a Grid (Hard), #25 Course Schedule (Hard) |
-| Matrices | 1 | #20 Spiral Matrix Traversal (Medium) |
-
-An opt-in JUnit 5 verification runner (`ProblemBankVerificationTest`) with 25 Java reference solutions is included under `backend/src/test/java/com/codearena/verification/`.
+An opt-in JUnit 5 verification runner (`ProblemBankVerificationTest`) with 25 Java reference solutions is provided under `backend/src/test/java/com/codearena/verification/`.
 
 ---
 
-## Supported Languages
+## Supported Programming Languages
 
-CodeClimb executes code in **5 programming languages** via the hosted Judge0-compatible sandbox:
+All practice problems and contests execute safely via the hosted Judge0-compatible API in **5 languages**:
 
 - **Java** (`Solution.java`)
 - **Python 3** (`solution.py`)
 - **C** (`solution.c`)
 - **C++** (`solution.cpp`)
-- **JavaScript** (`solution.js`)
+- **JavaScript** (`solution.js`, Node.js stdin)
 
 ---
 
@@ -184,10 +147,10 @@ CodeClimb executes code in **5 programming languages** via the hosted Judge0-com
 
 | Layer | Technologies |
 |---|---|
-| **Backend** | Java 21, Spring Boot 4.1.2 (Web MVC, Data JPA, Security, Validation), Maven Wrapper (`mvnw` / `mvnw.cmd`) |
-| **Authentication** | Stateless JWT via JJWT 0.12.6, Spring Security, BCrypt |
-| **Database & Migrations** | MySQL 9.3 (`mysql-connector-j`), Hibernate/JPA (`ddl-auto=none`), Flyway (`V1`–`V8`) |
-| **Frontend** | React 19.3, Vite 8.3, Monaco Editor (`@monaco-editor/react` 4.7, `monaco-editor` 0.57), Oxlint 1.90 |
+| **Frontend** | React 19.3, Vite 8.3, Monaco Editor (`@monaco-editor/react` 4.7, `monaco-editor` 0.57), Oxlint 1.90, custom CSS 3D + SVG |
+| **Backend** | Java 21 LTS, Spring Boot 4.1.2 (Web MVC, Data JPA, Security, Validation), Maven Wrapper |
+| **Auth & Security** | Stateless JWT (`JJWT 0.12.6`), Spring Security RBAC, BCrypt password hashing |
+| **Database** | MySQL 9.3, Hibernate/JPA (`ddl-auto=none`), Flyway migrations (`V1–V12`) |
 | **Code Execution** | Hosted Judge0-compatible API (OnlineCompiler.io) via Spring `RestClient` |
 | **Testing** | JUnit 5, Spring Boot Test / MockMvc, Spring Security Test, Node.js built-in test runner (`node --test`) |
 
@@ -200,7 +163,7 @@ flowchart LR
     Frontend["React 19 + Vite 8<br/>(localhost:5173)<br/>In-Memory JWT · Request Cache · Monaco"]
     API["REST API<br/>(JSON · Bearer JWT)"]
     Backend["Spring Boot 4.1.2<br/>(localhost:8080)<br/>SecurityConfig · Controllers · Services"]
-    DB[("MySQL 9.3<br/>(localhost:3360/codearena)<br/>Flyway V1–V8 · 25 Problems")]
+    DB[("MySQL 9.3<br/>(localhost:3360/codearena)<br/>Flyway V1–V12")]
     Sandbox["Hosted Judge0-Compatible API<br/>(OnlineCompiler.io)<br/>Sandboxed Execution"]
     Storage[("Local Disk Storage<br/>Profile Photos<br/>(gitignored)")]
 
@@ -211,10 +174,9 @@ flowchart LR
     Backend -->|Validated Upload/Read| Storage
 ```
 
-- **Backend layering:** Controllers (`com.codearena.controller`) handle HTTP contracts and validation; Services (`com.codearena.service`) encapsulate business rules, topic analytics, sample execution, and shared text normalization/truncation (`ExecutionTextUtils`); Repositories (`com.codearena.repository`) manage MySQL persistence; `HostedCodeExecutionClient` isolates upstream HTTP calls, timeout vs. network-error classification, and sanitized error messages.
-- **Single CORS source:** `SecurityConfig` is the sole authoritative CORS configuration driven by `CORS_ALLOWED_ORIGINS` (comma-separated, validated non-empty, no wildcards with credentials, and HTTPS-only when `codeclimb.cors.require-https=true` in the `prod` profile).
-- **Frontend state & caching:** `AuthContext` holds the JWT strictly in memory. `requestCache.js` deduplicates concurrent in-flight requests and caches `GET /api/submissions` and `GET /api/problems/{id}` per active session key, cleared immediately on login, logout, or `401`.
-- **Execution safety:** Student code is never compiled or executed locally with `ProcessBuilder`; it is bounded by byte limits (64 KB source, 16 KB stdin, 64 KB output) and forwarded to the hosted Judge0-compatible API.
+- **Contest submission isolation:** Every contest submission delegates to `SubmissionService.submitForContest(...)`, linking `contest_submissions` immediately on `PENDING` save before hosted execution begins. All 13 practice queries in `SubmissionRepository` enforce `NOT EXISTS (... contest_submissions ...)` so contest submissions never inflate practice stats, streaks, achievements, or the global student leaderboard.
+- **Single CORS source:** `SecurityConfig` is the sole CORS configuration driven by `CORS_ALLOWED_ORIGINS` (HTTPS-only when `codeclimb.cors.require-https=true` in `prod`).
+- **Frontend state & caching:** JWT lives strictly in React memory (`AuthContext`); `requestCache.js` deduplicates and caches requests per session key, cleared immediately on login, logout, or `401`.
 
 ---
 
@@ -224,80 +186,91 @@ flowchart LR
 
 ```text
 CodeArena/
-├── .env.example                            # Placeholder env-var reference (no secrets)
-├── .gitignore                              # Excludes secrets, .env, uploads, backups, build outputs
+├── .env.example                            # Placeholder env-var template (no secrets)
+├── .gitignore                              # Excludes secrets, .env, uploads, backups, build output
 ├── README.md                               # Project documentation
 ├── docs/
-│   └── screenshots/                        # Local desktop UI screenshots (01–07)
+│   └── screenshots/                        # Fresh 1280×800 screenshots (01–11)
 ├── backend/
 │   ├── mvnw / mvnw.cmd                     # Maven wrapper scripts
-│   ├── pom.xml                             # Spring Boot 4.1.2 / Java 21 configuration
+│   ├── pom.xml                             # Spring Boot 4.1.2 / Java 21 dependencies
 │   └── src/
-│       ├── main/
-│       │   ├── java/com/codearena/
-│       │   │   ├── client/                 # HostedCodeExecutionClient
-│       │   │   ├── config/                 # AdminUserInitializer, AppConfig, WebConfig
-│       │   │   ├── controller/             # 8 REST controllers
-│       │   │   ├── dto/                    # Request & response DTOs
-│       │   │   ├── entity/                 # User, Problem, ProblemDifficulty, TestCase, Submission
-│       │   │   ├── exception/              # Domain exceptions & GlobalExceptionHandler
-│       │   │   ├── repository/             # Spring Data JPA repositories
-│       │   │   ├── security/               # SecurityConfig, JwtAuthenticationFilter
-│       │   │   └── service/                # Business logic, JwtService, ExecutionTextUtils, etc.
-│       │   └── resources/
-│       │       ├── application.properties      # Local-dev defaults (no hardcoded secrets)
-│       │       ├── application-prod.properties # Hardened production profile (env-var placeholders)
-│       │       └── db/
-│       │           ├── migration/          # Active Flyway migrations (V1–V8)
-│       │           └── manual/             # Historical manual SQL copies (V2–V5)
-│       └── test/
-│           ├── java/com/codearena/         # Unit, controller, security & opt-in verification tests
-│           └── resources/
-│               └── problem-bank-solutions/ # 25 Java reference solutions for opt-in verification
+│       ├── main/java/com/codearena/
+│       │   ├── client/                     # HostedCodeExecutionClient
+│       │   ├── config/                     # AdminUserInitializer, DemoStudentInitializer, AppConfig, WebConfig
+│       │   ├── controller/                 # Auth, Student, Problem, Execution, Submission, Bookmark,
+│       │   │                               # Roadmap, Leaderboard, Note, Achievement, Contest & Admin controllers
+│       │   ├── dto/                        # Request & response DTOs
+│       │   ├── entity/                     # JPA entities & enums
+│       │   ├── exception/                  # Domain exceptions & GlobalExceptionHandler
+│       │   ├── repository/                 # Spring Data JPA repositories
+│       │   ├── security/                   # SecurityConfig, JwtAuthenticationFilter
+│       │   └── service/                    # Business logic & provisioning services
+│       ├── main/resources/
+│       │   ├── application.properties      # Local-dev defaults (no hardcoded secrets)
+│       │   ├── application-prod.properties # Hardened prod profile
+│       │   └── db/migration/               # Flyway migrations V1–V12
+│       └── test/                           # Unit, MockMvc, security & opt-in verification tests
 └── frontend/
-    ├── package.json                        # React 19, Vite 8, Monaco, Oxlint scripts
+    ├── public/favicon.svg                  # Custom geometric mountain-peak CodeClimb favicon
     ├── src/
-    │   ├── App.jsx / App.css               # Routing, guards, Midnight Graphite design system
-    │   ├── components/                     # Dashboard, Problems, CodingWorkspace, SubmissionHistory,
-    │   │                                   # TopicPerformanceSection, WorkspacePreviousSubmissions, admin/
-    │   ├── context/                        # AuthContext (in-memory JWT & session epoch)
-    │   ├── hooks/                          # useProfilePhoto
-    │   ├── pages/                          # Profile, AdminProblems
-    │   ├── services/                       # api.js HTTP client
-    │   └── utils/                          # auth, problemTopics, requestCache, submissionDisplay,
-    │                                       # testCaseValidation, topicAnalytics, workspaceStorage
-    └── test/                               # Pure Node unit tests (*.test.js)
+    │   ├── App.jsx / App.css               # Routing, guards (StudentRoute/AdminRoute), Midnight Graphite CSS
+    │   ├── components/                     # Navbar, Hero, MountainIslandHero, CodeClimbLogo, LandingSections,
+    │   │                                   # Dashboard, Features, Problems, CodingWorkspace, ContestWorkspace, etc.
+    │   ├── context/                        # AuthContext (in-memory JWT), BookmarkContext
+    │   ├── hooks/                          # useProfilePhoto, useBookmarks
+    │   ├── pages/                          # Profile, Roadmap, Leaderboard, Notes, Achievements, Contests,
+    │   │                                   # AdminProblems, AdminContests
+    │   ├── services/                       # api.js centralized REST client
+    │   └── utils/                          # Pure helpers & session-isolated cache
+    └── test/                               # Node.js built-in unit tests (*.test.js)
 ```
 
 ---
 
-## Local Setup (Windows)
+## Demo Student Account Setup
+
+> **Important:** CodeClimb does **not** hardcode credentials, expose admin passwords, or ship authentication bypasses. Because no public hosted demo is currently deployed, recruiters and reviewers can provision a dedicated **student-only** demo account locally using environment variables via `DemoStudentInitializer`.
+
+1. Choose your own temporary local demo values (never commit them):
+
+```powershell
+$env:DEMO_STUDENT_USERNAME = "demo_student"
+$env:DEMO_STUDENT_EMAIL = "demo.student@example.com"
+$env:DEMO_STUDENT_PASSWORD = "<choose-a-strong-password-min-8-chars>"
+$env:DEMO_STUDENT_FULL_NAME = "Demo Student"
+```
+
+2. Start the backend normally (see [Local Installation & Execution](#local-installation--execution)).
+3. On startup, `DemoStudentInitializer`:
+   - Provisions the account strictly with role **`STUDENT`** (never `ADMIN`) and a BCrypt-hashed password.
+   - Skips silently if any of the three variables (`USERNAME`, `EMAIL`, `PASSWORD`) is unset.
+   - Never overwrites, modifies, or downgrades any existing user account (student or admin).
+   - Never logs the raw password.
+4. Open `http://localhost:5173/login`, sign in with the demo credentials you set, and explore the **Student Dashboard** and all 8 features.
+
+*(To bootstrap an administrator for local testing, use the separate opt-in `ADMIN_INITIAL_USERNAME`, `ADMIN_INITIAL_EMAIL`, and `ADMIN_INITIAL_PASSWORD` variables — never share admin credentials publicly.)*
+
+---
+
+## Local Installation & Execution
 
 ### Prerequisites
 - **JDK 21** (`java -version`)
 - **Node.js 20+** and **npm** (`node -v`, `npm -v`)
-- **MySQL Server 9.3** (configured on port `3360` by default; customizable via `DB_PORT`)
-- **OnlineCompiler.io API key** (optional to boot, required for live Run Code / Run Samples / Submit)
+- **MySQL Server 9.3** (listening on port `3360` by default; override via `DB_PORT`)
+- **OnlineCompiler.io API key** *(optional to boot; required for live Run Code / Run Samples / Submit)*
 
-### MySQL Setup & Migrations
-1. Confirm the `MySQL93` Windows service is running on port `3360` (e.g., `Get-Service MySQL93`).
-2. Default local JDBC settings connect to `jdbc:mysql://localhost:3360/codearena` with `createDatabaseIfNotExist=true` (override via `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`).
-3. Flyway (`ddl-auto=none`, `baseline-on-migrate=false`) runs migrations from `backend/src/main/resources/db/migration/` on startup:
-   - `V1__create_users_table.sql` — `users` table
-   - `V2__add_profile_photo_path.sql` — profile photo path column
-   - `V3__create_problems_table.sql` — `problems` table
-   - `V4__seed_initial_problems.sql` — initial 5 problems
-   - `V5__create_test_cases_and_submissions.sql` — `test_cases` and `submissions` tables
-   - `V6__add_problem_topic.sql` — adds `topic VARCHAR(50)` and backfills existing problems
-   - `V7__backfill_existing_problem_test_cases.sql` — reclassifies #4 & #5 to `EASY` and backfills 19 test cases (22 total for #1–#5)
-   - `V8__seed_curated_problems_and_test_cases.sql` — seeds problems #6–#25 and 100 test cases (final total: 25 problems, 122 test cases)
+### 1. Database & Flyway Migrations
+Start MySQL (`Get-Service MySQL93` on Windows). Flyway automatically applies `V1` through `V12` against `codearena` on backend startup (`ddl-auto=none`, `baseline-on-migrate=false`):
+- `V1–V5`: `users`, profile photo path, `problems`, seed problems, `test_cases`, `submissions`
+- `V6–V8`: `topic` column, test-case backfill, curated 25-problem / 122-test-case bank
+- `V9`: `student_bookmarks`
+- `V10`: `roadmap_steps`, `roadmap_step_prerequisites`, `student_roadmap_progress`
+- `V11`: `student_problem_notes`
+- `V12`: `contests`, `contest_problems`, `contest_registrations`, `contest_submissions`
 
----
-
-## Backend Startup
-
-Spring Boot does **not** load a root `.env` file automatically. Set required environment variables in your PowerShell session before running Maven:
-
+### 2. Start the Backend (PowerShell)
 ```powershell
 $env:DB_PASSWORD = "<your-local-mysql-password>"
 $env:JWT_SECRET = "<your-random-secret-at-least-32-bytes>"
@@ -305,90 +278,49 @@ $env:JWT_SECRET = "<your-random-secret-at-least-32-bytes>"
 # Optional — required only for live code execution
 # $env:CODE_EXECUTION_API_KEY = "<your-hosted-execution-api-key>"
 
-# Optional — initial admin seeding (leave unset to skip)
-# $env:ADMIN_INITIAL_USERNAME = "<admin-username>"
-# $env:ADMIN_INITIAL_EMAIL = "<admin-email>"
-# $env:ADMIN_INITIAL_PASSWORD = "<admin-password-min-8-chars>"
+# Optional — dedicated demo student account (STUDENT role only)
+# $env:DEMO_STUDENT_USERNAME = "demo_student"
+# $env:DEMO_STUDENT_EMAIL = "demo.student@example.com"
+# $env:DEMO_STUDENT_PASSWORD = "<strong-password-min-8-chars>"
 
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Backend starts on `http://localhost:8080` (configurable via `PORT`).
+Backend runs on `http://localhost:8080` (`PORT`).
 
----
-
-## Frontend Startup
-
-In a separate PowerShell terminal:
-
+### 3. Start the Frontend
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Frontend serves on `http://localhost:5173`. Set `VITE_API_BASE_URL` in `frontend/.env` or your shell environment if pointing at another backend URL.
+Frontend runs on `http://localhost:5173`. Set `VITE_API_BASE_URL` inside `frontend/.env` if pointing to another backend URL.
 
 ---
 
 ## Environment Variables
 
-See [.env.example](.env.example) for the complete placeholder template.
+See [.env.example](.env.example) for the complete placeholder template (no real secrets).
 
-### Required (Backend Startup)
-| Variable | Requirement | Purpose |
+| Variable | Required? | Purpose |
 |---|---|---|
-| `DB_PASSWORD` | Required (no default) | MySQL password for `DB_USERNAME`. |
-| `JWT_SECRET` | Required (min 32 UTF-8 bytes) | Secret used to derive the HMAC-SHA256 JWT signing key. Blank or `< 32` bytes fails startup. |
-
-### Backend — Database, Server & CORS
-| Variable | Dev Default | Prod Profile | Purpose |
-|---|---|---|---|
-| `PORT` | `8080` | `8080` | HTTP server port |
-| `DB_HOST` | `localhost` | **Required** | MySQL hostname |
-| `DB_PORT` | `3360` | `3306` | MySQL port |
-| `DB_NAME` | `codearena` | **Required** | Database name |
-| `DB_USERNAME` | `root` | **Required** | MySQL username |
-| `DB_CREATE_IF_NOT_EXIST` | `true` | `false` (fixed) | Auto-create DB in local dev only |
-| `DB_USE_SSL` | `false` | `true` (`requireSSL=true`) | Enforce TLS to MySQL in prod |
-| `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` | `true` | `false` (fixed) | Disabled in prod for strict SSL |
-| `JPA_SHOW_SQL` | `false` | `false` (fixed) | SQL statement logging |
-| `JPA_FORMAT_SQL` | `false` | `false` (fixed) | Pretty-print SQL logs |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | **Required (`https://` only)** | Comma-separated trusted frontend origins (no wildcards) |
-
-### Backend — Auth, Execution, Storage & Admin Seeding
-| Variable | Default | Purpose |
-|---|---|---|
-| `JWT_EXPIRATION_MS` | `86400000` | Token lifetime in ms (24 hours) |
-| `PROFILE_PHOTO_STORAGE_DIR` | `uploads/profile-photos` | Local upload directory (**required** persistent volume in prod) |
-| `CODE_EXECUTION_API_URL` | `https://api.onlinecompiler.io/api/judge0` | Hosted Judge0-compatible endpoint |
-| `CODE_EXECUTION_API_KEY` | *(empty in dev; **required** in prod)* | API key for live execution |
-| `CODE_EXECUTION_CONNECT_TIMEOUT_SECONDS` | `5` | Upstream HTTP connect timeout |
-| `CODE_EXECUTION_READ_TIMEOUT_SECONDS` | `15` | Upstream HTTP read timeout |
-| `ADMIN_INITIAL_USERNAME` | *(empty)* | Optional initial admin username |
-| `ADMIN_INITIAL_EMAIL` | *(empty)* | Optional initial admin email |
-| `ADMIN_INITIAL_PASSWORD` | *(empty)* | Optional initial admin password (min 8 chars) |
-| `ADMIN_INITIAL_FULL_NAME` | `CodeClimb Administrator` | Optional initial admin display name |
-
-### Frontend
-| Variable | Default | Purpose |
-|---|---|---|
-| `VITE_API_BASE_URL` | `http://localhost:8080` | Backend API base URL |
+| `DB_PASSWORD` | **Yes** | MySQL password (no fallback default) |
+| `JWT_SECRET` | **Yes** | HMAC-SHA256 signing key (min 32 UTF-8 bytes enforced at startup) |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` | Dev defaults (`localhost`, `3360`, `codearena`, `root`); **Required in `prod`** | MySQL connection settings |
+| `CORS_ALLOWED_ORIGINS` | Dev default `http://localhost:5173`; **HTTPS-only in `prod`** | Trusted frontend origins |
+| `CODE_EXECUTION_API_URL`, `CODE_EXECUTION_API_KEY` | Key required for live execution & `prod` | Hosted Judge0-compatible sandbox |
+| `PROFILE_PHOTO_STORAGE_DIR` | Default `uploads/profile-photos`; durable volume in `prod` | Uploaded avatar storage path |
+| `DEMO_STUDENT_USERNAME`, `DEMO_STUDENT_EMAIL`, `DEMO_STUDENT_PASSWORD`, `DEMO_STUDENT_FULL_NAME` | Optional | Opt-in demo `STUDENT` provisioning (never overwrites existing users) |
+| `ADMIN_INITIAL_USERNAME`, `ADMIN_INITIAL_EMAIL`, `ADMIN_INITIAL_PASSWORD`, `ADMIN_INITIAL_FULL_NAME` | Optional | Opt-in initial `ADMIN` provisioning |
+| `VITE_API_BASE_URL` | Default `http://localhost:8080` | Frontend API base URL |
 
 ---
 
-## Production Configuration Requirements
+## Hosted Code Execution
 
-Activate the hardened production profile with `SPRING_PROFILES_ACTIVE=prod`. [application-prod.properties](backend/src/main/resources/application-prod.properties) contains **zero secrets** and enforces:
-
-- Explicit `DB_HOST`, `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD` with `createDatabaseIfNotExist=false`, `useSSL=true`, `requireSSL=true`, and `allowPublicKeyRetrieval=false`.
-- `spring.jpa.hibernate.ddl-auto=none`, `spring.jpa.show-sql=false`, `spring.jpa.properties.hibernate.format_sql=false`, and `spring.jpa.open-in-view=false`.
-- Explicit `CORS_ALLOWED_ORIGINS` with `codeclimb.cors.require-https=true` (rejects `http://` and wildcard origins at startup).
-- Explicit `JWT_SECRET` (minimum 32 UTF-8 bytes).
-- Explicit `CODE_EXECUTION_API_KEY`.
-- Explicit `PROFILE_PHOTO_STORAGE_DIR` pointing to durable persistent storage (note: local filesystem storage does not scale across ephemeral/multi-instance containers; plan object storage before horizontal scaling).
-- Safe error responses: `server.error.include-stacktrace=never`, `server.error.include-message=never`, `server.error.include-binding-errors=never`.
+Student code is **never** compiled or executed on the application host (`ProcessBuilder` and Docker-in-Docker are strictly disallowed). Requests are bounded by payload limits (64 KB source, 16 KB stdin, 64 KB output) and forwarded over HTTPS by `HostedCodeExecutionClient` to a Judge0-compatible endpoint (`OnlineCompiler.io`). Network errors, timeouts, and HTTP `429` rate limits are classified cleanly without leaking API key names or raw provider internals.
 
 ---
 
@@ -399,38 +331,40 @@ Protected endpoints require `Authorization: Bearer <token>`.
 | Area | Access | Endpoints |
 |---|---|---|
 | **Auth** | Public | `POST /api/auth/register`, `POST /api/auth/login` |
-| **Student** | `ROLE_STUDENT` | `GET /api/student/me`, `PUT /api/student/me`, `PUT /api/student/me/password`, `GET /api/student/dashboard-stats`, `GET/POST/DELETE /api/student/me/photo` |
-| **Problems** | Authenticated | `GET /api/problems`, `GET /api/problems/{id}`, `GET /api/problems/{id}/samples`, `POST /api/problems/{id}/run-samples` |
-| **Execution** | Authenticated | `POST /api/execute` (custom stdin; never persisted) |
-| **Submissions** | Authenticated | `GET /api/submissions`, `GET /api/submissions/{id}`, `POST /api/submissions` |
-| **Admin** | `ROLE_ADMIN` | `GET /api/admin/me`, CRUD `/api/admin/problems`, CRUD `/api/admin/problems/{problemId}/test-cases` |
+| **Student Profile & Stats** | `ROLE_STUDENT` | `GET/PUT /api/student/me`, `PUT /api/student/me/password`, `GET /api/student/dashboard-stats`, `GET /api/student/activity-calendar`, `GET/POST/DELETE /api/student/me/photo` |
+| **Bookmarks** | `ROLE_STUDENT` | `GET /api/student/bookmarks`, `POST/DELETE /api/student/bookmarks/{problemId}`, `GET /api/student/bookmarks/{problemId}/status` |
+| **DSA Roadmap** | `ROLE_STUDENT` | `GET /api/student/roadmap`, `GET /api/student/roadmap/progress`, `POST/DELETE /api/student/roadmap/steps/{stepId}/complete`, `DELETE /api/student/roadmap/progress` |
+| **Leaderboard** | `ROLE_STUDENT` | `GET /api/student/leaderboard`, `GET /api/student/leaderboard/me` |
+| **Personal Notes** | `ROLE_STUDENT` | `GET /api/student/notes`, `GET/PUT/DELETE /api/student/notes/{problemId}` |
+| **Achievements** | `ROLE_STUDENT` | `GET /api/student/achievements`, `GET /api/student/achievements/summary`, `GET /api/student/achievements/progress` |
+| **Student Contests** | `ROLE_STUDENT` | `GET /api/student/contests`, `GET /api/student/contests/{id}`, `POST/DELETE /api/student/contests/{id}/register`, `POST /api/student/contests/{id}/submit`, `GET /api/student/contests/{id}/submissions`, `GET /api/student/contests/{id}/leaderboard` |
+| **Problems & Samples** | Authenticated | `GET /api/problems`, `GET /api/problems/{id}`, `GET /api/problems/{id}/samples`, `POST /api/problems/{id}/run-samples` |
+| **Execution & Practice** | Authenticated | `POST /api/execute`, `GET /api/submissions`, `GET /api/submissions/{id}`, `POST /api/submissions` |
+| **Admin** | `ROLE_ADMIN` | `GET /api/admin/me`, CRUD `/api/admin/problems`, CRUD `/api/admin/problems/{problemId}/test-cases`, CRUD + lifecycle `/api/admin/contests` |
 
 ---
 
-## Testing Commands
+## Testing & Verification
 
 ### Backend
-From `backend/` (set a temporary 32+ byte `JWT_SECRET` in PowerShell for unit/security tests):
-
+From `backend/`:
 ```powershell
-# Run full clean test suite (requires DB_PASSWORD + live MySQL for CodearenaBackendApplicationTests.contextLoads)
+# Offline unit, controller, security & provisioning suite
+$env:JWT_SECRET = "<test-secret-at-least-32-bytes>"
+.\mvnw.cmd test '-Dtest=!CodearenaBackendApplicationTests'
+
+# Full clean suite (requires live MySQL + DB_PASSWORD for contextLoads)
 $env:DB_PASSWORD = "<your-local-mysql-password>"
 $env:JWT_SECRET = "<test-secret-at-least-32-bytes>"
 .\mvnw.cmd clean test
-
-# Offline unit/controller/security suite without a live MySQL instance
-$env:JWT_SECRET = "<test-secret-at-least-32-bytes>"
-.\mvnw.cmd test '-Dtest=!CodearenaBackendApplicationTests'
 ```
-
-*(Note: `ProblemBankVerificationTest` is opt-in/skipped by default because it executes all 25 reference solutions against the live hosted Judge0-compatible API.)*
+Latest verified totals: **399/399 executable tests passed** (includes `DemoStudentInitializerTest` 4/4, `ContestServiceTest` 7/7, `ContestControllerSecurityTest` 5/5, `ContestSubmissionIsolationTest` 5/5, `AchievementServiceTest` 8/8, `NoteServiceTest` 5/5, etc.). `ProblemBankVerificationTest` is skipped by default (opt-in live execution runner), and `CodearenaBackendApplicationTests.contextLoads` requires `DB_PASSWORD` + live MySQL.
 
 ### Frontend
 From `frontend/`:
-
 ```powershell
-npm test        # Node built-in test runner (node --test test/**/*.test.js)
-npm run lint    # Oxlint
+npm test        # 134 / 134 passed (28 suites, node --test)
+npm run lint    # 0 errors, 8 pre-existing warnings
 npm run build   # Vite production build
 ```
 
@@ -438,20 +372,21 @@ npm run build   # Vite production build
 
 ## Security Considerations
 
-- **No hardcoded secrets:** `DB_PASSWORD` and `JWT_SECRET` have no fallback defaults in properties or Java code.
-- **In-memory JWT handling:** Tokens are stored exclusively in React state and cleared on logout or `401` expiry; cached API responses are session-scoped and cleared simultaneously.
-- **Minimum password & secret strength:** Passwords require at least 8 characters (BCrypt-hashed); `JWT_SECRET` requires at least 32 UTF-8 bytes.
-- **Safe upstream error handling:** `HostedCodeExecutionClient` separates genuine timeouts from network/DNS/TLS errors and sanitizes client-facing `stderr` so API key names or raw HTTP 5xx internals are never leaked.
-- **Hidden test-case protection:** Hidden test inputs, expected outputs, actual outputs, and stderr are strictly excluded from student-facing API responses and failure diagnostics.
-- **Profile photo protection:** Validates JPEG/PNG/WEBP MIME/content and 5 MB limit, prevents path traversal, and serves images behind authentication.
-- **Strict production CORS & SQL privacy:** Single authoritative `SecurityConfig` CORS source with HTTPS enforcement in `prod` and SQL logging disabled by default.
+- Zero hardcoded database passwords, JWT secrets, API keys, or demo/admin credentials anywhere in source code.
+- In-memory JWT storage (cleared on logout or `401` expiry); session-isolated API request caching.
+- Minimum 8-character BCrypt-hashed passwords and minimum 32-byte UTF-8 `JWT_SECRET`.
+- Hidden test-case inputs, expected outputs, actual outputs, and stderr are never exposed to students.
+- Contest submissions are linked before hosted execution and excluded from all 13 practice analytics queries.
+- Hardened `application-prod.properties` enforces TLS MySQL, HTTPS-only CORS, `ddl-auto=none`, and suppressed stack traces.
 
 ---
 
-## Current Limitations & Production Risks
+## Repository Information & Current Limitations
 
-- **P1 — No API rate limiting:** Public auth endpoints (`/api/auth/**`) and authenticated execution/submission endpoints (`/api/execute`, `/api/problems/{id}/run-samples`, `/api/submissions`) do **not** currently implement application-level rate limiting or throttling. Only upstream provider HTTP `429` responses are handled gracefully. Add reverse-proxy or application-level rate limiting before public deployment.
-- **P2 — Local filesystem profile-photo storage:** Uploaded avatars are stored on local disk (`PROFILE_PHOTO_STORAGE_DIR`); cloud object storage (e.g., S3/GCS) is recommended for durable, multi-instance production deployments.
-- **P2 — In-memory session persistence:** Browser reloads clear the JWT and require signing in again until an `HttpOnly` refresh-token flow is designed.
-- **Deployment status:** Not yet deployed. Live deployment requires provisioning managed secrets, TLS MySQL, HTTPS frontend/backend origins, rate limiting, durable photo storage, and monitoring/alerting.
-- **Planned features not yet implemented:** Competitive battles, global leaderboards, learning tracks, and server-side catalog/submission pagination remain future work.
+- **GitHub Repository:** `https://github.com/Veereshpanchal-26/CodeClimb` (branch `main`; local workspace folder `CodeArena/`).
+- **No AI features:** Built purely as a deterministic Java full-stack DSA practice platform.
+- **Deployment status:** Ready for local review and future cloud deployment; no live public deployment URL is configured yet.
+- **Known pre-deployment items:**
+  - Application-level API rate limiting is recommended before exposing `/api/auth/**` and execution endpoints publicly.
+  - Local disk avatar storage (`PROFILE_PHOTO_STORAGE_DIR`) should move to cloud object storage (e.g., S3/GCS) for horizontally scaled hosting.
+  - Browser reloads clear the in-memory JWT until an `HttpOnly` refresh-token mechanism is added.
