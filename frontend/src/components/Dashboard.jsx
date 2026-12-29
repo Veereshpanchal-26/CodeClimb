@@ -7,6 +7,7 @@ import SubmissionHistory from './SubmissionHistory';
 import TopicPerformanceSection from './TopicPerformanceSection';
 import ActivityCalendarSection from './ActivityCalendarSection';
 import AchievementSummaryCard from './AchievementSummaryCard';
+import Features from './Features';
 
 /**
  * CodeClimb Student Dashboard
@@ -26,7 +27,15 @@ import AchievementSummaryCard from './AchievementSummaryCard';
  * @param {() => void} [props.onNavigateLogin] - Callback to navigate to login view.
  * @param {() => void} [props.onNavigateProblems] - Callback to navigate to problems catalog.
  */
-function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavigateProfile, onNavigateWorkspace, onNavigateAchievements }) {
+function Dashboard({
+  onNavigateHome,
+  onNavigateLogin,
+  onNavigateProblems,
+  onNavigateProfile,
+  onNavigateWorkspace,
+  onNavigateAchievements,
+  onNavigateView
+}) {
   const { user: authUser, token, sessionKey, logout, setUser, authFetch } = useAuth();
 
   // State management
@@ -226,6 +235,26 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
       el.scrollIntoView({ behavior: 'smooth' });
     }
   };
+
+  // Route student feature cards to their existing pages (scroll in-place for Activity Calendar)
+  const handleFeatureNavigate = useCallback((view) => {
+    if (view === 'dashboard') {
+      const el = document.getElementById('activity-calendar');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+      return;
+    }
+    if (onNavigateView) {
+      onNavigateView(view);
+      return;
+    }
+    if (view === 'problems') {
+      if (onNavigateProblems) onNavigateProblems();
+    } else if (view === 'achievements' && onNavigateAchievements) {
+      onNavigateAchievements();
+    }
+  }, [onNavigateView, onNavigateProblems, onNavigateAchievements]);
 
   // ---------------------------------------------------------------------------
   // 1. LOADING STATE
@@ -576,6 +605,11 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
         </div>
 
         {/* ==================================================================
+            2A. STUDENT FEATURE CARDS (ALL 8 FEATURES)
+            ================================================================== */}
+        <Features variant="dashboard" onNavigateView={handleFeatureNavigate} />
+
+        {/* ==================================================================
             2B. TOPIC-WISE PERFORMANCE ANALYTICS
             ================================================================== */}
         <TopicPerformanceSection
@@ -590,11 +624,13 @@ function Dashboard({ onNavigateHome, onNavigateLogin, onNavigateProblems, onNavi
         {/* ==================================================================
             2C. CODING ACTIVITY CALENDAR
             ================================================================== */}
-        <ActivityCalendarSection
-          authFetch={authFetch}
-          sessionKey={sessionKey}
-          refreshSignal={activityRefreshSignal}
-        />
+        <div id="activity-calendar">
+          <ActivityCalendarSection
+            authFetch={authFetch}
+            sessionKey={sessionKey}
+            refreshSignal={activityRefreshSignal}
+          />
+        </div>
 
         {/* ==================================================================
             2D. ACHIEVEMENTS & BADGES SUMMARY

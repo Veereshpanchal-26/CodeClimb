@@ -1,23 +1,28 @@
 /**
- * FeatureCard Component (Reusable UI Component)
- * 
- * Demonstrates:
- * 1. Props Destructuring: extracting { icon, title, description, tag, highlight } directly
- * 2. Component Reusability: instantiated multiple times with different data
- * 3. Conditional styling based on props
+ * FeatureCard Component
+ *
+ * Renders an individual clickable feature card navigating to its existing route.
  */
-function FeatureCard({ icon, title, description, tag, highlight }) {
+function FeatureCard({ icon, title, description, accent = 'violet', routeLabel, onClick }) {
   return (
-    <div className={`feature-card ${highlight ? 'highlight' : ''}`}>
+    <button
+      type="button"
+      className={`feature-card feature-card-link accent-${accent}`}
+      onClick={onClick}
+      aria-label={`${title} — open ${routeLabel}`}
+    >
       <div className="feature-header">
-        <div className="feature-icon">{icon}</div>
-        {tag && <span className="feature-tag">{tag}</span>}
+        <div className="feature-icon" aria-hidden="true">
+          <span>{icon}</span>
+        </div>
+        <span className="feature-card-arrow" aria-hidden="true">→</span>
       </div>
+
       <h3 className="feature-title">{title}</h3>
       <p className="feature-description">{description}</p>
-    </div>
+      <span className="feature-route-hint">{routeLabel}</span>
+    </button>
   );
 }
 
 export default FeatureCard;
-

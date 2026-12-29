@@ -4,8 +4,11 @@ import { BookmarkProvider } from './context/BookmarkContext';
 import { isAdminRole } from './utils/auth';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
-import StatsBar from './components/StatsBar';
-import Features from './components/Features';
+import {
+  HowItWorksSection,
+  LanguagesSection,
+  TechStackSection
+} from './components/LandingSections';
 import CtaSection from './components/CtaSection';
 import Footer from './components/Footer';
 import Login from './components/Login';
@@ -261,12 +264,17 @@ function AppContent() {
       <main>
         {currentView === 'home' && (
           <>
-            <Hero 
-              onGetStarted={navigateTo} 
+            <Hero
+              onGetStarted={navigateTo}
               onBrowseProblems={() => navigateTo('problems')}
+              onExploreFeatures={() => {
+                const el = document.getElementById('how-it-works');
+                if (el) el.scrollIntoView({ behavior: 'smooth' });
+              }}
             />
-            <StatsBar />
-            <Features />
+            <HowItWorksSection />
+            <LanguagesSection />
+            <TechStackSection />
             <CtaSection onRegister={navigateTo} />
           </>
         )}
@@ -318,7 +326,10 @@ function AppContent() {
         )}
 
         {currentView === 'dashboard' && (
-          <ProtectedView onRedirectLogin={() => navigateTo('login', null, true)}>
+          <StudentRoute
+            onRedirectLogin={() => navigateTo('login', null, true)}
+            onRedirectAdmin={() => navigateTo('admin', null, true)}
+          >
             <Dashboard
               onNavigateHome={(anchor) => navigateTo('home', typeof anchor === 'string' ? anchor : null)}
               onNavigateLogin={() => navigateTo('login')}
@@ -326,8 +337,9 @@ function AppContent() {
               onNavigateProfile={() => navigateTo('profile')}
               onNavigateWorkspace={navigateToWorkspace}
               onNavigateAchievements={() => navigateTo('achievements')}
+              onNavigateView={navigateTo}
             />
-          </ProtectedView>
+          </StudentRoute>
         )}
 
         {currentView === 'profile' && (
@@ -456,7 +468,10 @@ function AppContent() {
       </main>
 
       {/* Site Footer - Stays persistent across all views */}
-      <Footer onNavigateProblems={() => navigateTo('problems')} />
+      <Footer
+        onNavigateProblems={() => navigateTo('problems')}
+        onNavigateView={navigateTo}
+      />
     </div>
   );
 }

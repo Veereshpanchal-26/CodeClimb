@@ -1,193 +1,64 @@
-/**
- * Hero Component
- * 
- * Demonstrates:
- * 1. Semantic HTML layout
- * 2. Static code preview directs students to choose a language only in the coding workspace.
- */
-function Hero({ onGetStarted, onBrowseProblems }) {
-  const languageSamples = {
-    java: {
-      name: 'Java',
-      file: 'ClimbRunner.java',
-      icon: '☕',
-      code: `// CodeClimb: Find Duplicate ID
-public class ClimbRunner {
-    public int findDuplicate(int[] userIds) {
-        Set<Integer> seen = new HashSet<>();
-        for (int id : userIds) {
-            if (!seen.add(id)) {
-                return id; // Duplicate detected
-            }
-        }
-        return -1;
-    }
-}`
-    },
-    python: {
-      name: 'Python 3',
-      file: 'climb_runner.py',
-      icon: '🐍',
-      code: `# CodeClimb: Find Duplicate ID
-def find_duplicate(user_ids: list[int]) -> int:
-    seen = set()
-    for user_id in user_ids:
-        if user_id in seen:
-            return user_id  # Duplicate detected
-        seen.add(user_id)
-    return -1`
-    },
-    c: {
-      name: 'C',
-      file: 'climb_runner.c',
-      icon: '⚙️',
-      code: `// CodeClimb: Find Duplicate ID
-#include <stdbool.h>
+import MountainIslandHero from './MountainIslandHero';
 
-int findDuplicate(int* userIds, int size) {
-    bool seen[100000] = {false};
-    for (int i = 0; i < size; i++) {
-        if (seen[userIds[i]]) return userIds[i];
-        seen[userIds[i]] = true;
-    }
-    return -1;
-}`
-    },
-    cpp: {
-      name: 'C++',
-      file: 'climb_runner.cpp',
-      icon: '⚡',
-      code: `// CodeClimb: Find Duplicate ID
-#include <unordered_set>
-#include <vector>
-
-int findDuplicate(const std::vector<int>& userIds) {
-    std::unordered_set<int> seen;
-    for (int id : userIds) {
-        if (!seen.insert(id).second) return id;
-    }
-    return -1;
-}`
-    },
-    javascript: {
-      name: 'JavaScript',
-      file: 'climbRunner.js',
-      icon: '🟨',
-      code: `// CodeClimb: Find Duplicate ID
-function findDuplicate(userIds) {
-  const seen = new Set();
-  for (const id of userIds) {
-    if (seen.has(id)) {
-      return id; // Duplicate detected
-    }
-    seen.add(id);
-  }
-  return -1;
-}`
-    }
-  };
-
-  const currentSample = languageSamples.java;
-  const lineCount = currentSample.code.split('\n').length;
-
+function Hero({ onGetStarted, onBrowseProblems, onExploreFeatures }) {
   return (
-    <section className="hero-section">
-      <div className="hero-grid">
-        {/* Left Column: Headline and Call-to-Actions */}
+    <section className="hero-section hero-redesign">
+      <div className="hero-grid hero-grid-redesign">
         <div className="hero-content">
           <div className="hero-pill">
-            <span className="pill-dot"></span>
-            <span>One Platform. Every Language. Unlimited Possibilities.</span>
+            <span className="pill-dot" aria-hidden="true" />
+            <span>Multi-Language DSA Practice Platform</span>
           </div>
 
-          <h1 className="hero-title">
-            Master Programming by <span className="text-gradient">Building &amp; Practising</span>
+          <h1 className="hero-title hero-title-redesign">
+            Level Up Your <span className="text-gradient">Coding Journey.</span>
           </h1>
 
           <p className="hero-description">
-            Improve your programming skills through interactive coding challenges,
-            sandboxed code execution, automated test-case grading, and progress tracking.
+            Practise structured data structures and algorithms across Java, Python 3, C, C++,
+            and JavaScript with sandboxed execution, automated test-case grading, roadmaps,
+            personal notes, badges, and timed coding contests.
           </p>
 
           <div className="hero-cta-group">
-            <button 
-              type="button" 
-              className="btn btn-primary btn-lg" 
+            <button
+              type="button"
+              className="btn btn-primary btn-lg"
               onClick={() => onGetStarted('register')}
             >
-              Start Coding Free
-              <span className="btn-icon">→</span>
+              Start Climbing Free
+              <span className="btn-icon" aria-hidden="true">→</span>
             </button>
-            <a 
-              href="#problems" 
+            <button
+              type="button"
               className="btn btn-secondary btn-lg"
-              onClick={(e) => {
+              onClick={() => {
                 if (onBrowseProblems) {
-                  e.preventDefault();
                   onBrowseProblems();
+                } else if (onExploreFeatures) {
+                  onExploreFeatures();
                 }
               }}
             >
-              Browse Challenges
-            </a>
+              Browse Problems
+            </button>
           </div>
 
           <div className="hero-perks">
             <div className="perk-item">
-              <span className="perk-check">✓</span> Instant Code Feedback
+              <span className="perk-check" aria-hidden="true">✓</span> 5 Supported Languages
             </div>
             <div className="perk-item">
-              <span className="perk-check">✓</span> Multi-Language Support
+              <span className="perk-check" aria-hidden="true">✓</span> Hosted Sandboxed Execution
             </div>
             <div className="perk-item">
-              <span className="perk-check">✓</span> Zero Setup Required
+              <span className="perk-check" aria-hidden="true">✓</span> Visible &amp; Hidden Grading
             </div>
           </div>
         </div>
 
-        {/* Right Column: Multi-Language Simulated CodeClimb IDE Window */}
-        <div className="hero-preview">
-          <div className="ide-window">
-            <div className="ide-header">
-              <div className="window-controls">
-                <span className="dot dot-red"></span>
-                <span className="dot dot-yellow"></span>
-                <span className="dot dot-green"></span>
-              </div>
-
-              <div className="ide-preview-label">
-                <span className="ide-preview-indicator"></span>
-                CODE PREVIEW
-              </div>
-
-              {/* File Tab */}
-              <div className="ide-tabs">
-                <div className="ide-tab active">
-                  <span className="tab-icon">{currentSample.icon}</span>
-                  <span>{currentSample.file}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="ide-editor">
-              <div className="line-numbers">
-                {Array.from({ length: Math.max(lineCount, 8) }, (_, i) => (
-                  <span key={i + 1}>{i + 1}</span>
-                ))}
-              </div>
-              <pre className="code-content">
-                <code>{currentSample.code}</code>
-              </pre>
-            </div>
-
-            {/* Illustrative code preview footer */}
-            <div className="ide-footer">
-              <div className="test-status">
-                <span className="status-badge success">PROBLEM WORKSPACE PREVIEW</span>
-                <span className="status-metric">A glimpse of the coding workspace</span>
-              </div>
-            </div>
-          </div>
+        <div className="hero-visual-col">
+          <MountainIslandHero />
         </div>
       </div>
     </section>
