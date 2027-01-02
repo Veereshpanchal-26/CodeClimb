@@ -103,13 +103,26 @@ class SecurityConfigTest {
         assertEquals("${DB_PASSWORD}", devProps.getProperty("spring.datasource.password"));
         assertEquals("${JWT_SECRET}", devProps.getProperty("jwt.secret"));
         assertEquals("${CORS_ALLOWED_ORIGINS:http://localhost:5173}", devProps.getProperty("codeclimb.cors.allowed-origins"));
+        assertEquals("health", devProps.getProperty("management.endpoints.web.exposure.include"));
+        assertEquals("never", devProps.getProperty("management.endpoint.health.show-details"));
+        assertEquals("never", devProps.getProperty("management.endpoint.health.show-components"));
 
         Properties prodProps = loadProperties("application-prod.properties");
         assertEquals("false", prodProps.getProperty("spring.jpa.show-sql"));
         assertEquals("false", prodProps.getProperty("spring.jpa.properties.hibernate.format_sql"));
-        assertTrue(prodProps.getProperty("spring.datasource.url").contains("useSSL=true"));
-        assertTrue(prodProps.getProperty("spring.datasource.url").contains("requireSSL=true"));
-        assertTrue(prodProps.getProperty("spring.datasource.url").contains("allowPublicKeyRetrieval=false"));
+        String prodUrl = prodProps.getProperty("spring.datasource.url");
+        assertTrue(prodUrl.contains("${DB_HOST}:${DB_PORT:3306}/${DB_NAME}"));
+        assertTrue(prodUrl.contains("createDatabaseIfNotExist=false"));
+        assertTrue(prodUrl.contains("sslMode=VERIFY_IDENTITY"));
+        assertTrue(prodUrl.contains("enabledTLSProtocols=TLSv1.2,TLSv1.3"));
+        assertTrue(prodUrl.contains("allowPublicKeyRetrieval=false"));
+        assertTrue(prodUrl.contains("serverTimezone=UTC"));
+        assertEquals("${DB_POOL_MAX_SIZE:5}", prodProps.getProperty("spring.datasource.hikari.maximum-pool-size"));
+        assertEquals("${DB_POOL_MIN_IDLE:0}", prodProps.getProperty("spring.datasource.hikari.minimum-idle"));
+        assertEquals("${DB_POOL_IDLE_TIMEOUT_MS:120000}", prodProps.getProperty("spring.datasource.hikari.idle-timeout"));
+        assertEquals("${DB_POOL_MAX_LIFETIME_MS:240000}", prodProps.getProperty("spring.datasource.hikari.max-lifetime"));
+        assertEquals("${DB_POOL_KEEPALIVE_MS:120000}", prodProps.getProperty("spring.datasource.hikari.keepalive-time"));
+        assertEquals("${DB_POOL_CONNECTION_TIMEOUT_MS:30000}", prodProps.getProperty("spring.datasource.hikari.connection-timeout"));
         assertEquals("${DB_PASSWORD}", prodProps.getProperty("spring.datasource.password"));
         assertEquals("${JWT_SECRET}", prodProps.getProperty("jwt.secret"));
         assertEquals("${CORS_ALLOWED_ORIGINS}", prodProps.getProperty("codeclimb.cors.allowed-origins"));
@@ -117,6 +130,9 @@ class SecurityConfigTest {
         assertEquals("never", prodProps.getProperty("server.error.include-stacktrace"));
         assertEquals("never", prodProps.getProperty("server.error.include-message"));
         assertEquals("never", prodProps.getProperty("server.error.include-binding-errors"));
+        assertEquals("health", prodProps.getProperty("management.endpoints.web.exposure.include"));
+        assertEquals("never", prodProps.getProperty("management.endpoint.health.show-details"));
+        assertEquals("never", prodProps.getProperty("management.endpoint.health.show-components"));
     }
 
     private Properties loadProperties(String resourceName) throws IOException {

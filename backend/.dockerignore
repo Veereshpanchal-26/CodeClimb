@@ -1,0 +1,37 @@
+# Build output
+target/
+
+# Local uploads & runtime data
+uploads/
+*.upload
+
+# Environment & secrets (never bake secrets into Docker images)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+
+# Backups & logs
+backups/
+*.bak
+*.log
+
+# Tests (image builds with -DskipTests)
+src/test/
+
+# IDE & OS metadata
+.git/
+.gitignore
+.gitattributes
+.settings/
+.classpath
+.project
+.vscode/
+.idea/
+HELP.md
+mvnw.cmd
+*.swp
+Thumbs.db
+.DS_Store
